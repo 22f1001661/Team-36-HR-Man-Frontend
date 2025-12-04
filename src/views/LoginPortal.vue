@@ -106,9 +106,12 @@ export default {
       loading: false,
       roleRoutes: {
         candidate: '/dashboard',
-        ta: '/ta_dashboard',
+        hr: '/admin_dashboard',
+        recruiter: '/ta_dashboard',
+        hiring_manager: '/ta_dashboard',
+        interviewer: '/interview_feedback',
         admin: '/admin_dashboard',
-        interviewer: '/tertiary_portal'
+        ta: '/ta_dashboard'
       }
     }
   },
@@ -190,9 +193,12 @@ export default {
     getRoleLabel(role) {
       const labels = {
         candidate: 'Candidate',
-        ta: 'Talent Acquisition',
+        hr: 'HR',
+        recruiter: 'Recruiter',
+        hiring_manager: 'Hiring Manager',
+        interviewer: 'Interview Panel',
         admin: 'IT/Security Admin',
-        interviewer: 'Interview Panel'
+        ta: 'Talent Acquisition'
       }
       return labels[role] || 'Candidate'
     },
@@ -204,11 +210,26 @@ export default {
         || profile?.user?.groups?.[0]
 
       const normalizedRole = typeof possibleRole === 'string'
-        ? possibleRole.toLowerCase()
+        ? possibleRole.trim().toLowerCase().replace(/\s+/g, '_')
         : undefined
 
-      if (normalizedRole && this.roleRoutes[normalizedRole]) {
-        return normalizedRole
+      if (normalizedRole) {
+        // Map common role spellings to canonical keys
+        const canonicalRole = {
+          hr: 'hr',
+          recruiter: 'recruiter',
+          hiring_manager: 'hiring_manager',
+          'hiring-manager': 'hiring_manager',
+          interviewer: 'interviewer',
+          candidate: 'candidate',
+          ta: 'recruiter',
+          talent_acquisition: 'recruiter',
+          admin: 'hr'
+        }[normalizedRole] || normalizedRole
+
+        if (this.roleRoutes[canonicalRole]) {
+          return canonicalRole
+        }
       }
 
       // fall back to default candidate experience
