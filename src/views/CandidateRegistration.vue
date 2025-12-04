@@ -225,6 +225,8 @@
 </template>
 
 <script>
+import { createCandidateProfile } from '@/services/api'
+
 export default {
   name: 'CandidateRegistration',
   data() {
@@ -248,28 +250,43 @@ export default {
     }
   },
   methods: {
-    handleRegistration() {
+    async handleRegistration() {
       // Validation
       if (!this.validateForm()) {
         return
       }
 
-      // Mock registration (Milestone 3)
       this.loading = true
 
-      setTimeout(() => {
-        this.loading = false
-        console.log('Registration data:', {
-          ...this.formData,
-          password: '***',
-          confirmPassword: '***'
-        })
+      try {
+        const payload = {
+          headline: this.formData.currentRole,
+          location: this.formData.linkedin || 'Remote',
+          years_experience: this.formData.experience,
+          notice_period_days: null,
+          extras: {
+            full_name: this.formData.fullName,
+            email: this.formData.email,
+            phone: this.formData.phone,
+            linkedin: this.formData.linkedin,
+            resume_name: this.fileName || undefined,
+            password_hint: `${this.formData.password.length} chars`,
+            consent: this.formData.termsAccepted
+          }
+        }
 
-        alert(`✅ Registration successful!\n\nWelcome, ${this.formData.fullName}!\nYou can now sign in with your email.`)
-        
+        await createCandidateProfile(payload)
+
+        alert(`✅ Registration successful!\n\nWelcome, ${this.formData.fullName}!\nYour profile has been created. Please sign in to continue.`)
+
         // Redirect to login
         this.$router.push('/')
-      }, 1500)
+      } catch (error) {
+        console.error('Registration failed', error)
+        alert(`❌ Unable to complete registration. ${error.message || 'Please try again later.'}`)
+      } finally {
+        this.loading = false
+      }
     },
 
     validateForm() {

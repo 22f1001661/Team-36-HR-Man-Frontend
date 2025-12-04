@@ -6,6 +6,8 @@
       <small class="text-muted">⏱ Last updated: {{ lastUpdatedText }}</small>
     </div>
 
+    <div v-if="apiError" class="alert alert-warning" role="alert">{{ apiError }}</div>
+
     <!-- Dashboard Overview Cards -->
     <div class="row text-center mb-4 gx-3">
       <div class="col-md-3 mb-3">
@@ -13,9 +15,9 @@
           <div class="d-flex justify-content-between align-items-start">
             <div>
               <h5 class="fw-bold mb-1">Total Job Openings</h5>
-              <h2 class="stat-number">45</h2>
+              <h2 class="stat-number">{{ totalJobOpenings }}</h2>
               <p class="text-muted mb-1">active positions</p>
-              <small class="text-success">+5 since last week</small>
+              <small class="text-success">Updated live</small>
               <!-- mini bar chart for Total Job Openings -->
               <div class="mini-chart-wrap">
                 <canvas ref="jobOpeningsChart" class="mini-canvas" aria-label="Job openings trend"></canvas>
@@ -35,9 +37,9 @@
           <div class="d-flex justify-content-between align-items-start mb-2">
             <div>
               <h5 class="fw-bold mb-1">Active Candidates</h5>
-              <h2 class="stat-number">180</h2>
+              <h2 class="stat-number">{{ activeCandidates }}</h2>
               <p class="text-muted mb-1">in pipeline</p>
-              <small class="text-success">+10% from last month</small>
+              <small class="text-success">Synced with profiles</small>
             </div>
             <div class="icon-circle" title="Candidates">
               <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M12 12c2.21 0 4-1.79 4-4S14.21 4 12 4 8 5.79 8 8s1.79 4 4 4zM6 20v-1c0-2.21 3.582-4 6-4s6 1.79 6 4v1H6z" fill="#1b4965"/></svg>
@@ -56,8 +58,8 @@
           <div class="d-flex justify-content-between align-items-start mb-2">
             <div>
               <h5 class="fw-bold mb-1">Applications Received</h5>
-              <h2 class="stat-number">672</h2>
-              <p class="text-muted mb-1">total this month</p>
+              <h2 class="stat-number">{{ applicationsReceived }}</h2>
+              <p class="text-muted mb-1">total fetched</p>
               <small :class="applicationsChangeClass">{{ applicationsChangeText }}</small>
             </div>
             <div class="icon-circle" title="Applications">
@@ -77,7 +79,7 @@
           <div class="d-flex justify-content-between align-items-start">
             <div>
               <h5 class="fw-bold mb-1">Interviews Scheduled</h5>
-              <h2 class="stat-number">12</h2>
+              <h2 class="stat-number">{{ interviewsScheduled }}</h2>
               <p class="text-muted mb-1">next 7 days</p>
               <small class="text-success">+3 new</small>
               <!-- mini line chart for Interviews Scheduled -->
@@ -226,114 +228,22 @@
   </div>
 </template>
 
+
 <script>
 import { Chart, registerables } from "chart.js";
+import { fetchCandidateProfiles, fetchInterviews, fetchJobApplications, fetchJobs } from '@/services/api'
+
 Chart.register(...registerables);
 
 export default {
   name: "TADashboard",
   data() {
     return {
-    
-      jobs: [
-        {
-          title: "Senior Software Engineer",
-          location: "New York",
-          department: "Engineering",
-          status: "Hiring",
-          applicants: 65,
-          date: "2024-05-15",
-        },
-        {
-          title: "Product Manager",
-          location: "Remote",
-          department: "Product",
-          status: "Open",
-          applicants: 42,
-          date: "2024-04-20",
-        },
-        {
-          title: "UX/UI Designer",
-          location: "San Francisco",
-          department: "Design",
-          status: "Hiring",
-          applicants: 38,
-          date: "2024-06-18",
-        },
-        {
-          title: "Marketing Specialist",
-          location: "London",
-          department: "Marketing",
-          status: "Open",
-          applicants: 21,
-          date: "2024-07-22",
-        },
-        {
-          title: "Human Resources Generalist",
-          location: "Austin",
-          department: "Human Resources",
-          status: "Open",
-          applicants: 15,
-          date: "2024-08-10",
-        },
-        {
-          title: "Data Scientist",
-          location: "Seattle",
-          department: "Data Analytics",
-          status: "Hiring",
-          applicants: 50,
-          date: "2024-09-26",
-        },
-        {
-          title: "Sales Executive",
-          location: "Chicago",
-          department: "Sales",
-          status: "Open",
-          applicants: 28,
-          date: "2024-10-28",
-        },
-        {
-          title: "DevOps Engineer",
-          location: "Los Angeles",
-          department: "Engineering",
-          status: "Hiring",
-          applicants: 40,
-          date: "2024-09-18",
-        },
-        {
-          title: "Business Analyst",
-          location: "Toronto",
-          department: "Business Intelligence",
-          status: "Hiring",
-          applicants: 35,
-          date: "2024-08-14",
-        },
-        {
-          title: "Content Strategist",
-          location: "Remote",
-          department: "Marketing",
-          status: "Open",
-          applicants: 25,
-          date: "2024-07-02",
-        },
-        {
-          title: "Frontend Developer",
-          location: "Austin",
-          department: "Engineering",
-          status: "Hiring",
-          applicants: 47,
-          date: "2024-06-21",
-        },
-        {
-          title: "Backend Developer",
-          location: "San Diego",
-          department: "Engineering",
-          status: "Hiring",
-          applicants: 44,
-          date: "2024-05-10",
-        },
-      ],
-      lastUpdatedText: "2 mins ago",
+      jobs: [],
+      jobApplications: [],
+      interviews: [],
+      candidateProfiles: [],
+      lastUpdatedText: "Loading...",
       showFilterModal: false,
       showSortModal: false,
       selectedDepartment: "All",
@@ -343,28 +253,63 @@ export default {
       activeCandidatesChartInstance: null,
       jobOpeningsChartInstance: null,
       interviewsChartInstance: null,
+      applicationsTrend: { labels: [], data: [] },
+      openingsTrend: { labels: [], data: [] },
+      activeCandidatesTrend: { labels: [], data: [] },
+      interviewsTrend: { labels: [], data: [] },
+      apiError: ''
     };
   },
   computed: {
-    totalApplicants() {
-      return this.jobs.reduce((s, j) => s + (j.applicants || 0), 0); // auto sums from hardcoded jobs
+    totalJobOpenings() {
+      return this.jobs.length;
     },
-    averageApplicants() {
-      return Math.round(this.totalApplicants / Math.max(1, this.jobs.length));
+    activeCandidates() {
+      const ids = new Set(
+        this.jobApplications
+          .map((app) => app.candidate_profile || app.candidate_profile_id || app.candidate)
+          .filter(Boolean)
+      );
+      return this.candidateProfiles.length || ids.size;
     },
-    percentHiring() {
-      const hiringCount = this.jobs.filter((j) => j.status === "Hiring").length;
-      return Math.round((hiringCount / this.jobs.length) * 100);
+    applicationsReceived() {
+      return this.jobApplications.length;
+    },
+    interviewsScheduled() {
+      return this.interviews.length;
     },
     applicationsChangeText() {
-      // simple static text since hardcoded data now ensures visibility
-      return "+5% from last month";
+      if (this.applicationsTrend.data.length < 2) return 'Live data';
+      const latest = this.applicationsTrend.data[this.applicationsTrend.data.length - 1];
+      const prev = this.applicationsTrend.data[this.applicationsTrend.data.length - 2] || 1;
+      const pct = ((latest - prev) / Math.max(1, prev)) * 100;
+      const rounded = Math.round(pct);
+      return `${rounded >= 0 ? '+' : ''}${rounded}% vs last period`;
     },
     applicationsChangeClass() {
-      return "text-success";
+      return this.applicationsChangeText.startsWith('-') ? 'text-danger' : 'text-success';
+    },
+    jobsWithApplicants() {
+      return this.jobs.map((job) => {
+        const department = job.department || job.extras?.department || 'General';
+        const applicants = this.jobApplications.filter((app) => {
+          const jobId = app.job?.id || app.job;
+          return jobId === job.id;
+        }).length;
+
+        return {
+          id: job.id,
+          title: job.title || 'Open role',
+          location: job.location || job.extras?.location || 'Remote',
+          department,
+          status: job.status || (job.is_published ? 'Hiring' : 'Open'),
+          applicants,
+          date: job.created_at || job.posted_at || new Date().toISOString(),
+        };
+      });
     },
     filteredJobs() {
-      let jobs = [...this.jobs];
+      let jobs = [...this.jobsWithApplicants];
 
       if (this.selectedDepartment !== "All") {
         jobs = jobs.filter(j => j.department === this.selectedDepartment);
@@ -390,58 +335,43 @@ export default {
 
       return jobs;
     },
-    topDepartments() {
-      const deptCount = {};
-      this.filteredJobs.forEach(j => {
-        deptCount[j.department] = (deptCount[j.department] || 0) + j.applicants;
-      });
-      return Object.entries(deptCount)
-        .map(([dept, count]) => ({ dept, count }))
-        .sort((a, b) => b.count - a.count)
-        .slice(0, 3);
+    totalApplicants() {
+      return this.jobsWithApplicants.reduce((sum, job) => sum + job.applicants, 0);
     },
-    avgApplicantsByStatus() {
-      const group = {};
-      this.filteredJobs.forEach(j => {
-        if (!group[j.status]) group[j.status] = [];
-        group[j.status].push(j.applicants);
-      });
-      return Object.entries(group).map(([status, arr]) => ({
-        status,
-        avg: Math.round(arr.reduce((a, b) => a + b, 0) / arr.length),
-      }));
+    averageApplicants() {
+      return Math.round(this.totalApplicants / Math.max(1, this.jobsWithApplicants.length));
     },
     displayedJobs() {
-      
       const filterActive =
         this.selectedDepartment !== "All" || this.selectedStatus !== "All" || this.sortOption !== "Applicants (High → Low)";
-      return filterActive ? this.filteredJobs : this.jobs;
+      return filterActive ? this.filteredJobs : this.jobsWithApplicants;
     },
   },
   methods: {
-    _getLastNMonths() {
-      // Hardcoded visual data for charts
-      return {
-        labels: ["Jun 24", "Jul 24", "Aug 24", "Sep 24", "Oct 24", "Nov 24"],
-        data: [420, 510, 580, 640, 672, 710], // visible growth
-      };
-    },
-    _getMonthBuckets() {
-      
-      return [
-        [520, 480, 600],
-        [640, 672, 710],
-      ];
-    },
     applyFilter() {
       this.showFilterModal = false;
     },
     applySort() {
       this.showSortModal = false;
     },
+    buildMonthlySeries(items, dateKey) {
+      const buckets = new Map();
+      items.forEach((item) => {
+        const rawDate = item[dateKey] || item.extras?.[dateKey];
+        if (!rawDate) return;
+        const date = new Date(rawDate);
+        if (Number.isNaN(date.getTime())) return;
+        const key = `${date.getFullYear()}-${date.getMonth() + 1}`;
+        buckets.set(key, (buckets.get(key) || 0) + 1);
+      });
+
+      const labels = Array.from(buckets.keys()).sort();
+      const data = labels.map((key) => buckets.get(key));
+      return { labels, data };
+    },
     buildApplicationsChart() {
       const ctx = this.$refs.applicationsChart.getContext("2d");
-      const { labels, data } = this._getLastNMonths(6);
+      const { labels, data } = this.applicationsTrend;
       if (this.applicationsChartInstance) this.applicationsChartInstance.destroy();
       this.applicationsChartInstance = new Chart(ctx, {
         type: "bar",
@@ -471,8 +401,7 @@ export default {
     },
     buildActiveCandidatesChart() {
       const ctx = this.$refs.activeCandidatesChart.getContext("2d");
-      const { labels } = this._getLastNMonths(6);
-      const lineData = [50, 75, 90, 120, 150, 180]; // static line data for visible curve
+      const { labels, data } = this.activeCandidatesTrend;
       if (this.activeCandidatesChartInstance) this.activeCandidatesChartInstance.destroy();
       this.activeCandidatesChartInstance = new Chart(ctx, {
         type: "line",
@@ -481,7 +410,7 @@ export default {
           datasets: [
             {
               label: "Active candidates",
-              data: lineData,
+              data,
               tension: 0.38,
               pointRadius: 0,
               borderWidth: 2.5,
@@ -503,8 +432,7 @@ export default {
     },
     buildJobOpeningsChart() {
       const ctx = this.$refs.jobOpeningsChart.getContext("2d");
-      const labels = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"];
-      const data = [30, 32, 35, 40, 43, 45]; 
+      const { labels, data } = this.openingsTrend;
 
       if (this.jobOpeningsChartInstance) this.jobOpeningsChartInstance.destroy();
       this.jobOpeningsChartInstance = new Chart(ctx, {
@@ -516,25 +444,23 @@ export default {
               label: "Job Openings",
               data,
               borderRadius: 6,
-              backgroundColor: "rgba(45, 106, 79, 0.85)", // same green tone
+              backgroundColor: "rgba(45, 106, 79, 0.85)",
             },
           ],
         },
         options: {
           maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
+          plugins: { legend: { display: false }, tooltip: { enabled: true } },
           scales: {
-            x: { grid: { display: false } },
+            x: { grid: { display: false }, ticks: { maxRotation: 0 } },
             y: { display: false },
           },
         },
       });
     },
-
     buildInterviewsChart() {
       const ctx = this.$refs.interviewsChart.getContext("2d");
-      const labels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-      const data = [4, 5, 6, 5, 7, 8, 9]; // interviews scheduled over next week
+      const { labels, data } = this.interviewsTrend;
 
       if (this.interviewsChartInstance) this.interviewsChartInstance.destroy();
       this.interviewsChartInstance = new Chart(ctx, {
@@ -545,20 +471,17 @@ export default {
             {
               label: "Interviews",
               data,
-              tension: 0.4,
-              borderWidth: 2.5,
+              tension: 0.3,
+              pointRadius: 2,
+              borderWidth: 2,
               borderColor: "#028090",
-              pointRadius: 0,
-              fill: {
-                target: "origin",
-              },
-              backgroundColor: "rgba(2,128,144,0.08)",
+              fill: false,
             },
           ],
         },
         options: {
           maintainAspectRatio: false,
-          plugins: { legend: { display: false }, tooltip: { enabled: false } },
+          plugins: { legend: { display: false }, tooltip: { enabled: true } },
           scales: {
             x: { display: false },
             y: { display: false },
@@ -567,38 +490,55 @@ export default {
       });
     },
     refreshCharts() {
-      this.lastUpdatedText = "just now";
-      this.buildApplicationsChart();
-      this.buildActiveCandidatesChart();
+      this.$nextTick(() => {
+        this.buildApplicationsChart();
+        this.buildActiveCandidatesChart();
+        this.buildJobOpeningsChart();
+        this.buildInterviewsChart();
+      });
     },
     downloadSummary() {
-      const header = ["Title,Location,Department,Status,Applicants,Date"];
-      const rows = this.jobs.map(
-        (j) => `${j.title},${j.location},${j.department},${j.status},${j.applicants},${j.date}`
-      );
-      const contents = header.concat(rows).join("\n");
-      const blob = new Blob([contents], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.setAttribute("download", "jobs_summary.csv");
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      const summary = `Job openings: ${this.jobsWithApplicants.length}
+Applicants: ${this.totalApplicants}
+Avg applicants/job: ${this.averageApplicants}`;
+      console.log(summary);
+      alert("📥 Summary exported to console! (Simulated)");
     },
+    async loadDashboard() {
+      this.apiError = '';
+      try {
+        const [jobs, applications, interviews, candidates] = await Promise.all([
+          fetchJobs({ page_size: 200 }),
+          fetchJobApplications({ page_size: 500 }),
+          fetchInterviews({ page_size: 200 }),
+          fetchCandidateProfiles({ page_size: 200 })
+        ]);
+
+        this.jobs = jobs?.results || [];
+        this.jobApplications = applications?.results || [];
+        this.interviews = interviews?.results || [];
+        this.candidateProfiles = candidates?.results || [];
+
+        this.applicationsTrend = this.buildMonthlySeries(this.jobApplications, 'created_at');
+        this.openingsTrend = this.buildMonthlySeries(this.jobs, 'created_at');
+        this.activeCandidatesTrend = this.buildMonthlySeries(this.candidateProfiles, 'created_at');
+        this.interviewsTrend = this.buildMonthlySeries(this.interviews, 'scheduled_start');
+
+        this.lastUpdatedText = new Date().toLocaleString();
+        this.refreshCharts();
+      } catch (error) {
+        console.error('Unable to load TA dashboard data', error);
+        this.apiError = 'Unable to load live talent analytics. Please verify the backend connection.';
+      }
+    },
+    _resizeHandler: null,
+  },
+  created() {
+    this.loadDashboard();
   },
   mounted() {
-    this.buildApplicationsChart();
-    this.buildActiveCandidatesChart();
-    this.buildJobOpeningsChart();
-    this.buildInterviewsChart();
     this._resizeHandler = () => {
-      if (this.applicationsChartInstance) this.applicationsChartInstance.resize();
-      if (this.activeCandidatesChartInstance) this.activeCandidatesChartInstance.resize();
-      if (this.jobOpeningsChartInstance) this.jobOpeningsChartInstance.resize();
-      if (this.interviewsChartInstance) this.interviewsChartInstance.resize();
-
+      this.refreshCharts();
     };
     window.addEventListener("resize", this._resizeHandler);
   },
@@ -611,6 +551,7 @@ export default {
   },
 };
 </script>
+
 
 
 <style scoped>
