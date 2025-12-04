@@ -31,6 +31,9 @@
           </div>
         </div>
       </div>
+      <div v-if="apiError" class="alert alert-warning mt-3 mb-0" role="alert">
+        {{ apiError }}
+      </div>
     </div>
 
     <!-- Tabs and Key Scores -->
@@ -104,7 +107,9 @@
 </template>
 
 <script>
+import { fetchCandidateProfile } from "@/services/api";
 import ScheduleInterview from "./ScheduleInterview.vue";
+
 export default {
   components: {
     ScheduleInterview
@@ -112,49 +117,54 @@ export default {
   data() {
     return {
       candidate: {
-        name: "Alice Johnson",
-        role: "Senior Software Engineer at Tech Solutions Inc.",
-        location: "San Francisco, CA",
-        email: "alice.johnson@example.com",
-        phone: "(123) 456-7890",
+        name: "Loading...",
+        role: "",
+        location: "",
+        email: "",
+        phone: "",
         image: "https://cdn-icons-png.flaticon.com/512/219/219983.png",
-        education: "B.Tech in Computer Science, Stanford University",
-        skills: ["JavaScript", "Node.js", "AWS", "CI/CD", "REST APIs"],
-        certifications: ["AWS Certified Developer", "Scrum Master"],
-        experience: [
-          {
-            title: "Senior Software Engineer",
-            company: "Tech Solutions Inc.",
-            duration: "Jan 2021 – Present",
-            details: [
-              "Led a team of 5 engineers to build scalable backend services using Node.js and AWS.",
-              "Implemented CI/CD pipelines reducing deployment time by 30%.",
-              "Mentored junior developers to improve code quality and efficiency."
-            ]
-          },
-          {
-            title: "Software Engineer",
-            company: "Innovate Co.",
-            duration: "Jul 2018 – Dec 2020",
-            details: [
-              "Developed RESTful APIs for client-facing applications.",
-              "Collaborated with product teams to define requirements.",
-              "Optimized database queries for high-traffic applications."
-            ]
-          }
-        ],
-        
-        scores: [
-          { label: "Overall Match", value: 92 },
-          { label: "Skill Match", value: 88 },
-          { label: "Experience Match", value: 95 },
-          { label: "Culture Fit", value: 85 }
-        ]
+        education: "",
+        skills: [],
+        certifications: [],
+        experience: [],
+        scores: []
       },
+      apiError: "",
       showSchedulePopup: false,
     };
   },
+  created() {
+    this.loadCandidate();
+  },
   methods: {
+    async loadCandidate() {
+      this.apiError = "";
+      const id = this.$route.params.id;
+      try {
+        const profile = await fetchCandidateProfile(id);
+        this.candidate = {
+          name: profile.user?.username || `Candidate #${profile.id}`,
+          role: profile.headline || "Candidate profile",
+          location: profile.location || "Location not provided",
+          email: profile.user?.email || "Not provided",
+          phone: profile.extras?.phone || "Not provided",
+          image: this.candidate.image,
+          education: profile.extras?.education || "Education not provided",
+          skills: profile.extras?.skills || [],
+          certifications: profile.extras?.certifications || [],
+          experience: profile.extras?.experience || [],
+          scores: [
+            { label: "Overall Match", value: 90 },
+            { label: "Skill Match", value: 88 },
+            { label: "Experience Match", value: 85 },
+            { label: "Culture Fit", value: 80 }
+          ]
+        };
+      } catch (error) {
+        console.error("Unable to load candidate profile", error);
+        this.apiError = "Unable to load candidate profile. Showing placeholder content.";
+      }
+    },
     openSchedulePopup() {
       this.showSchedulePopup = true
     }

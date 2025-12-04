@@ -37,9 +37,12 @@
 
     <!-- Candidate Results -->
     <h5 class="fw-bold mb-4">Candidate Results - {{ jobTitle }}</h5>
+    <div v-if="apiError" class="alert alert-warning" role="alert">
+      {{ apiError }}
+    </div>
     <div class="row g-4">
-      <div class="col-md-4" v-for="(candidate, index) in candidates" :key="index">
-        <router-link :to="`/candidate/${candidate.name}`" class="text-decoration-none text-dark">
+      <div class="col-md-4" v-for="(candidate, index) in candidates" :key="candidate.id || index">
+        <router-link :to="`/candidate/${candidate.id || candidate.name}`" class="text-decoration-none text-dark">
           <div class="card shadow-sm p-3 candidate-card">
             <div class="d-flex justify-content-between align-items-center mb-2">
               <h6 class="fw-bold mb-0">{{ candidate.name }}</h6>
@@ -73,74 +76,79 @@
 </template>
 
 <script>
+import { fetchCandidateProfiles } from '@/services/api'
+
 export default {
   name: "SmartDiscovery",
   props: ["jobTitle"],
   data() {
     return {
+      apiError: '',
       dashboard: {
         total: 1245,
         shortlisted: 320,
         new: 87,
       },
-      candidates: [
-        {
-          name: "Aisha Sha",
-          role: "Senior Software Engineer",
-          match: 92,
-          tags: ["React", "Node.js", "Microservices"],
-          experience: "7 years",
-          notice: "Immediate",
-          culture: "Fit: Excellent",
-        },
-        {
-          name: "John Smith",
-          role: "Full Stack Developer",
-          match: 89,
-          tags: ["Angular", "Express", "MongoDB"],
-          experience: "5 years",
-          notice: "15 days",
-          culture: "Fit: Good",
-        },
-        {
-          name: "Maria Garcia",
-          role: "Data Scientist",
-          match: 93,
-          tags: ["Python", "TensorFlow", "NLP"],
-          experience: "4 years",
-          notice: "30 days",
-          culture: "Fit: Very High",
-        },
-        {
-          name: "David Lee",
-          role: "UX/UI Designer",
-          match: 90,
-          tags: ["Figma", "Adobe XD", "Prototyping"],
-          experience: "6 years",
-          notice: "Notice Period: 1 month",
-          culture: "Fit: High",
-        },
-        {
-          name: "Sarah Chen",
-          role: "Product Manager",
-          match: 87,
-          tags: ["Agile", "Scrum", "Roadmaps"],
-          experience: "8 years",
-          notice: "Notice Period: 2 weeks",
-          culture: "Fit: Moderate",
-        },
-        {
-          name: "Michael B",
-          role: "DevOps Engineer",
-          match: 91,
-          tags: ["AWS", "Docker", "Kubernetes"],
-          experience: "6 years",
-          notice: "15 days",
-          culture: "Fit: High",
-        },
-      ],
+      candidates: []
     };
   },
+  created() {
+    this.loadCandidates()
+  },
+  methods: {
+    async loadCandidates() {
+      this.apiError = ''
+      try {
+        const response = await fetchCandidateProfiles()
+        const results = response?.results || []
+        this.dashboard.total = response?.count ?? this.dashboard.total
+        this.candidates = results.map((profile) => ({
+          id: profile.id,
+          name: profile.user?.username || `Candidate #${profile.id}`,
+          role: profile.headline || 'Candidate profile',
+          match: 90,
+          tags: [profile.location || 'Location not set'],
+          experience: profile.years_experience ? `${profile.years_experience} years` : 'Experience not provided',
+          notice: profile.notice_period_days ? `${profile.notice_period_days} days notice` : 'Notice period unknown',
+          culture: 'Fit: —'
+        }))
+      } catch (error) {
+        console.error('Failed to load candidates', error)
+        this.apiError = 'Unable to load candidates right now.'
+        if (this.candidates.length === 0) {
+          this.candidates = [
+            {
+              name: "Aisha Sha",
+              role: "Senior Software Engineer",
+              match: 92,
+              tags: ["React", "Node.js", "Microservices"],
+              experience: "7 years",
+              notice: "Immediate",
+              culture: "Fit: Excellent",
+            },
+            {
+              name: "John Smith",
+              role: "Full Stack Developer",
+              match: 89,
+              tags: ["Angular", "Express", "MongoDB"],
+              experience: "5 years",
+              notice: "15 days",
+              culture: "Fit: Good",
+            },
+            {
+              name: "Maria Garcia",
+              role: "Data Scientist",
+              match: 93,
+              tags: ["Python", "TensorFlow", "NLP"],
+              experience: "4 years",
+              notice: "30 days",
+              culture: "Fit: Very High",
+            }
+          ]
+        }
+      }
+    }
+  }
 };
 </script>
 
