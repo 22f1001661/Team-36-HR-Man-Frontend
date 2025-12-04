@@ -42,14 +42,32 @@
                 <!-- Password Field -->
                 <div class="mb-3">
                   <label for="password" class="form-label">Password</label>
-                  <input 
-                    type="password" 
-                    class="form-control" 
+                  <input
+                    type="password"
+                    class="form-control"
                     id="password"
                     v-model="password"
                     placeholder="Enter your password"
                     required
                   >
+                </div>
+
+                <!-- Select the experience to launch -->
+                <div class="mb-3">
+                  <label for="userRole" class="form-label">Continue to</label>
+                  <select
+                    id="userRole"
+                    class="form-select"
+                    v-model="selectedRole"
+                  >
+                    <option value="candidate">Candidate Dashboard</option>
+                    <option value="ta">Talent Acquisition Dashboard</option>
+                    <option value="admin">IT/Security Admin Dashboard</option>
+                    <option value="interviewer">Interview Panel Portal</option>
+                  </select>
+                  <small class="text-muted d-block mt-1">
+                    We will open the matching workspace after you sign in.
+                  </small>
                 </div>
 
                 <!-- Forgot Password Link -->
@@ -95,7 +113,14 @@ export default {
     return {
       email: '',
       password: '',
-      loading: false
+      loading: false,
+      selectedRole: 'candidate',
+      roleRoutes: {
+        candidate: '/dashboard',
+        ta: '/ta_dashboard',
+        admin: '/admin_dashboard',
+        interviewer: '/tertiary_portal'
+      }
     }
   },
   methods: {
@@ -137,8 +162,9 @@ export default {
           console.warn('Profile fetch failed', profileError)
         }
 
-        alert(`✅ Welcome back!${profileMessage}`)
-        this.$router.push('/dashboard')
+        const nextRoute = this.roleRoutes[this.selectedRole] || '/dashboard'
+        alert(`✅ Welcome back!${profileMessage}\nNavigating to the ${this.getRoleLabel(this.selectedRole)} experience.`)
+        this.$router.push(nextRoute)
       } catch (error) {
         alert(`❌ Login failed. ${error.message}`)
       } finally {
@@ -146,29 +172,38 @@ export default {
       }
     },
     handleForgotPassword() {
-        const email = prompt('Enter your email address to reset password:')
-        
-        // User clicked Cancel
-        if (email === null) {
-            return
-        }
-        
-        // Empty email
-        if (!email || email.trim() === '') {
-            alert('❌ Please enter an email address')
-            return
-        }
-        
-        // Email format validation
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-        if (!emailRegex.test(email)) {
-            alert('❌ Please enter a valid email address')
-            return
-        }
-        
-        // Success (mock for Milestone 3)
-        alert(`✅ Password reset link sent to ${email}\n\n`)
-        }
+      const email = prompt('Enter your email address to reset password:')
+
+      // User clicked Cancel
+      if (email === null) {
+        return
+      }
+
+      // Empty email
+      if (!email || email.trim() === '') {
+        alert('❌ Please enter an email address')
+        return
+      }
+
+      // Email format validation
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+      if (!emailRegex.test(email)) {
+        alert('❌ Please enter a valid email address')
+        return
+      }
+
+      // Success (mock for Milestone 3)
+      alert(`✅ Password reset link sent to ${email}\n\n`)
+    },
+    getRoleLabel(role) {
+      const labels = {
+        candidate: 'Candidate',
+        ta: 'Talent Acquisition',
+        admin: 'IT/Security Admin',
+        interviewer: 'Interview Panel'
+      }
+      return labels[role] || 'Candidate'
+    }
 
 
   }
