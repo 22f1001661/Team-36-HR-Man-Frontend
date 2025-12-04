@@ -6,6 +6,17 @@
     </p>
 
     <form @submit.prevent="saveJob">
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Company Name</label>
+        <input
+          type="text"
+          v-model="job.companyName"
+          class="form-control"
+          placeholder="e.g., XYZ Hiring"
+          required
+        />
+      </div>
+
       <!-- Job Title -->
       <div class="mb-3">
         <label class="form-label fw-semibold">Job Title</label>
@@ -61,8 +72,40 @@
           type="date"
           v-model="job.deadline"
           class="form-control"
-          required
-        />
+        required
+      />
+      </div>
+
+      <div class="row g-3 mb-4">
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Total Rounds Planned</label>
+          <input
+            type="number"
+            min="1"
+            v-model.number="job.totalRounds"
+            class="form-control"
+            placeholder="e.g., 3"
+          />
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">External Reference</label>
+          <input
+            type="text"
+            v-model="job.externalRef"
+            class="form-control"
+            placeholder="ATS or vendor reference"
+          />
+        </div>
+      </div>
+
+      <div class="form-check form-switch mb-4">
+        <input
+          class="form-check-input"
+          type="checkbox"
+          id="publishSwitch"
+          v-model="job.isPublished"
+        >
+        <label class="form-check-label" for="publishSwitch">Publish immediately</label>
       </div>
 
       <!-- Buttons -->
@@ -75,26 +118,50 @@
 </template>
 
 <script>
+import { createJob } from '@/services/api'
+
 export default {
   name: "PostNewJob",
   data() {
     return {
       job: {
+        companyName: "",
         title: "",
         description: "",
         requirements: "",
         location: "",
         deadline: "",
+        totalRounds: null,
+        isPublished: true,
+        externalRef: "",
       },
     };
   },
   methods: {
-    saveJob() {
-      console.log("Job saved:", this.job);
-      alert("Job saved successfully!");
-      this.$router.push("/");
+    async saveJob() {
+      try {
+        const payload = {
+          company_name: this.job.companyName,
+          title: this.job.title,
+          description: `${this.job.description}\n\nRequirements:\n${this.job.requirements}`,
+          location: this.job.location,
+          total_rounds_planned: this.job.totalRounds,
+          is_published: this.job.isPublished,
+          external_ref: this.job.externalRef,
+          extras: {
+            deadline: this.job.deadline
+          }
+        }
+
+        await createJob(payload)
+        alert("Job saved successfully!")
+        this.$router.push("/")
+      } catch (error) {
+        console.error('Job creation failed', error)
+        alert(`❌ Unable to save job. ${error.message}`)
+      }
     },
-  },
+  }
 };
 </script>
 

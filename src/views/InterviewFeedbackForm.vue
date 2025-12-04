@@ -419,16 +419,18 @@
 </template>
 
 <script>
+import { fetchInterview, submitInterviewFeedback } from '@/services/api'
+
 export default {
   name: "InterviewFeedbackForm",
   data() {
     return {
-      // Candidate information (placeholder data)
+      interviewId: this.$route.query.interviewId,
       candidateInfo: {
-        name: "Alex Thompson",
-        position: "Senior Software Engineer",
-        interviewDate: "November 4, 2024",
-        interviewType: "Technical Round"
+        name: "Loading candidate...",
+        position: "",
+        interviewDate: "",
+        interviewType: ""
       },
 
       // Feedback form data
@@ -454,38 +456,95 @@ export default {
         recommendation: "",
         justification: ""
       }
-    };
+      };
+  },
+  created() {
+    if (this.interviewId) {
+      this.loadInterview()
+    }
   },
   methods: {
-    submitFeedback() {
+    async loadInterview() {
+      try {
+        const interview = await fetchInterview(this.interviewId)
+        const application = interview.application || {}
+        const candidate = application.candidate || {}
+        const job = application.job || {}
+
+        this.candidateInfo = {
+          name: candidate.user?.username || candidate.user?.email || candidate.user?.first_name || 'Candidate',
+          position: job.title || 'Role not provided',
+          interviewDate: interview.scheduled_start
+            ? new Date(interview.scheduled_start).toLocaleString()
+            : 'Date not provided',
+          interviewType: interview.status || 'INTERVIEW'
+        }
+      } catch (error) {
+        console.error('Unable to load interview details', error)
+        this.candidateInfo = {
+          name: 'Candidate',
+          position: 'Role not provided',
+          interviewDate: 'Date not provided',
+          interviewType: 'INTERVIEW'
+        }
+      }
+    },
+
+    async submitFeedback() {
+      if (!this.interviewId) {
+        alert('❌ Missing interview reference. Please open the form from a scheduled interview entry.')
+        return
+      }
       // Validate all required fields are filled
       if (!this.validateForm()) {
         alert("❌ Please fill in all required fields before submitting.");
         return;
       }
 
-      console.log("Submitting feedback:", this.feedback);
-      
-      // Calculate average rating
-      const avgRating = (
-        parseInt(this.feedback.technicalCompetency) +
-        parseInt(this.feedback.problemSolving) +
-        parseInt(this.feedback.communication) +
-        parseInt(this.feedback.teamwork) +
-        parseInt(this.feedback.culturalFit) +
-        parseInt(this.feedback.overallRating)
-      ) / 6;
+      try {
+        const avgRating = (
+          parseInt(this.feedback.technicalCompetency) +
+          parseInt(this.feedback.problemSolving) +
+          parseInt(this.feedback.communication) +
+          parseInt(this.feedback.teamwork) +
+          parseInt(this.feedback.culturalFit) +
+          parseInt(this.feedback.overallRating)
+        ) / 6;
 
-      alert(
-        `✅ Feedback Submitted Successfully!\n\n` +
-        `Candidate: ${this.candidateInfo.name}\n` +
-        `Average Rating: ${avgRating.toFixed(1)}/5\n` +
-        `Recommendation: ${this.feedback.recommendation}\n\n` +
-        `Your evaluation has been recorded and will be available for future reference.`
-      );
+        await submitInterviewFeedback({
+          interview_id: Number(this.interviewId),
+          overall_score: Number(this.feedback.overallRating),
+          comments: [
+            `Technical: ${this.feedback.technicalComments}`,
+            `Soft skills: ${this.feedback.softSkillsComments}`,
+            `Strengths: ${this.feedback.strengths}`,
+            `Improvements: ${this.feedback.improvements}`,
+            `Additional: ${this.feedback.additionalComments}`
+          ].join('\n'),
+          recommend_hire: ['Strongly Recommend', 'Recommend'].includes(this.feedback.recommendation),
+          extras: {
+            communication: this.feedback.communication,
+            teamwork: this.feedback.teamwork,
+            culturalFit: this.feedback.culturalFit,
+            justification: this.feedback.justification,
+            recommendation: this.feedback.recommendation,
+            avgRating
+          }
+        })
 
-      // Navigate back to interview list (placeholder)
-      this.$router.push("/");
+        alert(
+          `✅ Feedback Submitted Successfully!\n\n` +
+          `Candidate: ${this.candidateInfo.name}\n` +
+          `Average Rating: ${avgRating.toFixed(1)}/5\n` +
+          `Recommendation: ${this.feedback.recommendation}\n\n` +
+          `Your evaluation has been recorded and will be available for future reference.`
+        );
+
+        this.$router.push("/");
+      } catch (error) {
+        console.error('Feedback submission failed', error)
+        alert(`❌ Unable to submit feedback. ${error.message}`)
+      }
     },
 
     saveDraft() {

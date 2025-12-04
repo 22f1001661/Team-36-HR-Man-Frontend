@@ -87,6 +87,8 @@
 </template>
 
 <script>
+import { obtainToken, fetchMyProfile } from '@/services/api'
+
 export default {
   name: 'LoginPortal',
   data() {
@@ -97,7 +99,7 @@ export default {
     }
   },
   methods: {
-    handleLogin() {
+    async handleLogin() {
       // Frontend validation
       if (!this.email || !this.password) {
         alert('❌ Please fill in all fields')
@@ -117,19 +119,31 @@ export default {
         return
       }
 
-      // Mock login with loading state
       this.loading = true
-      
-      setTimeout(() => {
-        this.loading = false
-        console.log('Login attempt:', {
-          email: this.email,
-          password: '***'
+
+      try {
+        const tokenResponse = await obtainToken({
+          username: this.email,
+          password: this.password
         })
-        
-        alert(`✅ Welcome! Logging in as ${this.email}`)
+
+        localStorage.setItem('authToken', tokenResponse.token)
+
+        let profileMessage = ''
+        try {
+          const profile = await fetchMyProfile()
+          profileMessage = ` Logged in as ${profile.user?.username || this.email}.`
+        } catch (profileError) {
+          console.warn('Profile fetch failed', profileError)
+        }
+
+        alert(`✅ Welcome back!${profileMessage}`)
         this.$router.push('/dashboard')
-      }, 1000)
+      } catch (error) {
+        alert(`❌ Login failed. ${error.message}`)
+      } finally {
+        this.loading = false
+      }
     },
     handleForgotPassword() {
         const email = prompt('Enter your email address to reset password:')
@@ -156,7 +170,7 @@ export default {
         alert(`✅ Password reset link sent to ${email}\n\n`)
         }
 
-    
+
   }
 }
 </script>

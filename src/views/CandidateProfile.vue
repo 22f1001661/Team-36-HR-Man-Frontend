@@ -1,10 +1,10 @@
 <template>
   <div class="container py-4">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-      <router-link to="/candidates/Data Scientist" class="btn btn-outline-secondary btn-sm">
-        ← Back to Candidates
-      </router-link>
-      <div>
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <router-link to="/candidates/Data Scientist" class="btn btn-outline-secondary btn-sm">
+          ← Back to Candidates
+        </router-link>
+        <div>
         <button class="btn btn-outline-secondary btn-sm me-2" @click="openSchedulePopup">Schedule Interview</button>
         <button class="btn btn-outline-danger btn-sm me-2">Reject Candidate</button>
         <button class="btn btn-outline-dark btn-sm">Add to Compare</button>
@@ -31,6 +31,9 @@
           </div>
         </div>
       </div>
+      <div v-if="apiError" class="alert alert-warning mt-3 mb-0" role="alert">
+        {{ apiError }}
+      </div>
     </div>
 
     <!-- Tabs and Key Scores -->
@@ -52,6 +55,7 @@
         <div class="tab-content">
           <!-- Experience -->
           <div class="tab-pane fade show active" id="experience">
+            <p v-if="candidate.experience.length === 0" class="text-muted">No experience details provided.</p>
             <div v-for="(exp, index) in candidate.experience" :key="index" class="mb-4">
               <h6 class="fw-bold">{{ exp.title }} at {{ exp.company }}</h6>
               <small class="text-muted d-block mb-1">{{ exp.duration }}</small>
@@ -64,8 +68,8 @@
           <!-- Skills -->
           <div class="tab-pane fade" id="skills">
             <p><strong>Education:</strong> {{ candidate.education }}</p>
-            <p><strong>Skills:</strong> {{ candidate.skills.join(', ') }}</p>
-            <p><strong>Certifications:</strong> {{ candidate.certifications.join(', ') }}</p>
+            <p><strong>Skills:</strong> {{ candidate.skills.length ? candidate.skills.join(', ') : 'Not provided' }}</p>
+            <p><strong>Certifications:</strong> {{ candidate.certifications.length ? candidate.certifications.join(', ') : 'Not provided' }}</p>
           </div>
 
           <!-- Notes -->
@@ -79,6 +83,7 @@
       <div class="col-md-4">
         <div class="card border-0 shadow-sm p-3">
           <h6 class="fw-bold mb-3">Key Scores</h6>
+          <p v-if="candidate.scores.length === 0" class="text-muted mb-0">No score data provided.</p>
           <div v-for="(score, index) in candidate.scores" :key="index" class="mb-3">
             <div class="d-flex justify-content-between">
               <span>{{ score.label }}</span>
@@ -104,7 +109,9 @@
 </template>
 
 <script>
+import { fetchCandidateProfile } from "@/services/api";
 import ScheduleInterview from "./ScheduleInterview.vue";
+
 export default {
   components: {
     ScheduleInterview
@@ -112,49 +119,54 @@ export default {
   data() {
     return {
       candidate: {
-        name: "Alice Johnson",
-        role: "Senior Software Engineer at Tech Solutions Inc.",
-        location: "San Francisco, CA",
-        email: "alice.johnson@example.com",
-        phone: "(123) 456-7890",
+        name: "Loading...",
+        role: "",
+        location: "",
+        email: "",
+        phone: "",
         image: "https://cdn-icons-png.flaticon.com/512/219/219983.png",
-        education: "B.Tech in Computer Science, Stanford University",
-        skills: ["JavaScript", "Node.js", "AWS", "CI/CD", "REST APIs"],
-        certifications: ["AWS Certified Developer", "Scrum Master"],
-        experience: [
-          {
-            title: "Senior Software Engineer",
-            company: "Tech Solutions Inc.",
-            duration: "Jan 2021 – Present",
-            details: [
-              "Led a team of 5 engineers to build scalable backend services using Node.js and AWS.",
-              "Implemented CI/CD pipelines reducing deployment time by 30%.",
-              "Mentored junior developers to improve code quality and efficiency."
-            ]
-          },
-          {
-            title: "Software Engineer",
-            company: "Innovate Co.",
-            duration: "Jul 2018 – Dec 2020",
-            details: [
-              "Developed RESTful APIs for client-facing applications.",
-              "Collaborated with product teams to define requirements.",
-              "Optimized database queries for high-traffic applications."
-            ]
-          }
-        ],
-        
-        scores: [
-          { label: "Overall Match", value: 92 },
-          { label: "Skill Match", value: 88 },
-          { label: "Experience Match", value: 95 },
-          { label: "Culture Fit", value: 85 }
-        ]
+        education: "",
+        skills: [],
+        certifications: [],
+        experience: [],
+        scores: []
       },
+      apiError: "",
       showSchedulePopup: false,
     };
   },
+  created() {
+    this.loadCandidate();
+  },
   methods: {
+    async loadCandidate() {
+      this.apiError = "";
+      const id = this.$route.params.id;
+      try {
+        const profile = await fetchCandidateProfile(id);
+        this.candidate = {
+          name: profile.user?.username || `Candidate #${profile.id}`,
+          role: profile.headline || "Candidate profile",
+          location: profile.location || "Location not provided",
+          email: profile.user?.email || "Not provided",
+          phone: profile.extras?.phone || "Not provided",
+          image: this.candidate.image,
+          education: profile.extras?.education || "Education not provided",
+          skills: profile.extras?.skills || [],
+          certifications: profile.extras?.certifications || [],
+          experience: profile.extras?.experience || [],
+          scores: [
+            { label: "Overall Match", value: profile.extras?.score_overall },
+            { label: "Skill Match", value: profile.extras?.score_skills },
+            { label: "Experience Match", value: profile.extras?.score_experience },
+            { label: "Culture Fit", value: profile.extras?.score_culture }
+          ].filter((score) => score.value !== undefined && score.value !== null)
+        };
+      } catch (error) {
+        console.error("Unable to load candidate profile", error);
+        this.apiError = "Unable to load candidate profile. Please check the backend connection.";
+      }
+    },
     openSchedulePopup() {
       this.showSchedulePopup = true
     }
