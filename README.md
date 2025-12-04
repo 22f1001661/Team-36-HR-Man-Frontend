@@ -42,3 +42,11 @@ Backend Repository:
 Read important/ folder for other microservices details and API documentations.
 
 - important/backend-api.yml
+
+---
+
+test API sync:
+
+```
+npm run test:api-sync
+```
