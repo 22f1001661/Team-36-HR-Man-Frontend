@@ -42,14 +42,22 @@
                 <!-- Password Field -->
                 <div class="mb-3">
                   <label for="password" class="form-label">Password</label>
-                  <input 
-                    type="password" 
-                    class="form-control" 
+                  <input
+                    type="password"
+                    class="form-control"
                     id="password"
                     v-model="password"
                     placeholder="Enter your password"
                     required
                   >
+                </div>
+
+                <!-- Role is now detected automatically after login -->
+                <div class="mb-3 alert alert-light border">
+                  <div class="fw-semibold mb-1">Smart routing</div>
+                  <p class="mb-0 small text-muted">
+                    We will direct you to the right workspace based on your account role after you sign in.
+                  </p>
                 </div>
 
                 <!-- Forgot Password Link -->
@@ -95,7 +103,16 @@ export default {
     return {
       email: '',
       password: '',
-      loading: false
+      loading: false,
+      roleRoutes: {
+        candidate: '/dashboard',
+        hr: '/admin_dashboard',
+        recruiter: '/ta_dashboard',
+        hiring_manager: '/ta_dashboard',
+        interviewer: '/interview_feedback',
+        admin: '/admin_dashboard',
+        ta: '/ta_dashboard'
+      }
     }
   },
   methods: {
@@ -129,16 +146,20 @@ export default {
 
         localStorage.setItem('authToken', tokenResponse.token)
 
+        let derivedRole = 'candidate'
         let profileMessage = ''
+
         try {
           const profile = await fetchMyProfile()
           profileMessage = ` Logged in as ${profile.user?.username || this.email}.`
+          derivedRole = this.getRoleFromProfile(profile)
         } catch (profileError) {
           console.warn('Profile fetch failed', profileError)
         }
 
-        alert(`✅ Welcome back!${profileMessage}`)
-        this.$router.push('/dashboard')
+        const nextRoute = this.roleRoutes[derivedRole] || '/dashboard'
+        alert(`✅ Welcome back!${profileMessage}\nNavigating to the ${this.getRoleLabel(derivedRole)} experience based on your role.`)
+        this.$router.push(nextRoute)
       } catch (error) {
         alert(`❌ Login failed. ${error.message}`)
       } finally {
@@ -146,29 +167,74 @@ export default {
       }
     },
     handleForgotPassword() {
-        const email = prompt('Enter your email address to reset password:')
-        
-        // User clicked Cancel
-        if (email === null) {
-            return
+      const email = prompt('Enter your email address to reset password:')
+
+      // User clicked Cancel
+      if (email === null) {
+        return
+      }
+
+      // Empty email
+      if (!email || email.trim() === '') {
+        alert('❌ Please enter an email address')
+        return
+      }
+
+      // Email format validation
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+      if (!emailRegex.test(email)) {
+        alert('❌ Please enter a valid email address')
+        return
+      }
+
+      // Success (mock for Milestone 3)
+      alert(`✅ Password reset link sent to ${email}\n\n`)
+    },
+    getRoleLabel(role) {
+      const labels = {
+        candidate: 'Candidate',
+        hr: 'HR',
+        recruiter: 'Recruiter',
+        hiring_manager: 'Hiring Manager',
+        interviewer: 'Interview Panel',
+        admin: 'IT/Security Admin',
+        ta: 'Talent Acquisition'
+      }
+      return labels[role] || 'Candidate'
+    },
+    getRoleFromProfile(profile) {
+      const possibleRole = profile?.role
+        || profile?.user?.role
+        || profile?.user_type
+        || profile?.user?.user_type
+        || profile?.user?.groups?.[0]
+
+      const normalizedRole = typeof possibleRole === 'string'
+        ? possibleRole.trim().toLowerCase().replace(/\s+/g, '_')
+        : undefined
+
+      if (normalizedRole) {
+        // Map common role spellings to canonical keys
+        const canonicalRole = {
+          hr: 'hr',
+          recruiter: 'recruiter',
+          hiring_manager: 'hiring_manager',
+          'hiring-manager': 'hiring_manager',
+          interviewer: 'interviewer',
+          candidate: 'candidate',
+          ta: 'recruiter',
+          talent_acquisition: 'recruiter',
+          admin: 'hr'
+        }[normalizedRole] || normalizedRole
+
+        if (this.roleRoutes[canonicalRole]) {
+          return canonicalRole
         }
-        
-        // Empty email
-        if (!email || email.trim() === '') {
-            alert('❌ Please enter an email address')
-            return
-        }
-        
-        // Email format validation
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-        if (!emailRegex.test(email)) {
-            alert('❌ Please enter a valid email address')
-            return
-        }
-        
-        // Success (mock for Milestone 3)
-        alert(`✅ Password reset link sent to ${email}\n\n`)
-        }
+      }
+
+      // fall back to default candidate experience
+      return 'candidate'
+    }
 
 
   }
