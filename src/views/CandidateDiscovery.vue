@@ -21,17 +21,17 @@
       <div class="col-md-4 mb-3">
         <h5 class="fw-semibold">Total Candidates</h5>
         <h2>{{ dashboard.total }}</h2>
-        <small class="text-muted">+15% this month</small>
+        <small class="text-muted">Across all profiles</small>
       </div>
       <div class="col-md-4 mb-3">
-        <h5 class="fw-semibold">Shortlisted</h5>
-        <h2>{{ dashboard.shortlisted }}</h2>
-        <small class="text-muted">+5% this week</small>
+        <h5 class="fw-semibold">Listed on this page</h5>
+        <h2>{{ dashboard.visible }}</h2>
+        <small class="text-muted">Current page results</small>
       </div>
       <div class="col-md-4 mb-3">
-        <h5 class="fw-semibold">New Candidates</h5>
-        <h2>{{ dashboard.new }}</h2>
-        <small class="text-muted">last 7 days</small>
+        <h5 class="fw-semibold">With experience data</h5>
+        <h2>{{ dashboard.withExperience }}</h2>
+        <small class="text-muted">Profiles providing years of experience</small>
       </div>
     </div>
 
@@ -70,7 +70,7 @@
 
     <!-- Load More -->
     <div class="text-center mt-4">
-      <button class="btn load-more-btn">Load More Candidates</button>
+      <button class="btn load-more-btn" @click="loadCandidates">Reload Candidates</button>
     </div>
   </div>
 </template>
@@ -85,9 +85,9 @@ export default {
     return {
       apiError: '',
       dashboard: {
-        total: 1245,
-        shortlisted: 320,
-        new: 87,
+        total: 0,
+        visible: 0,
+        withExperience: 0,
       },
       candidates: []
     };
@@ -98,54 +98,31 @@ export default {
   methods: {
     async loadCandidates() {
       this.apiError = ''
+      this.candidates = []
       try {
         const response = await fetchCandidateProfiles()
         const results = response?.results || []
-        this.dashboard.total = response?.count ?? this.dashboard.total
-        this.candidates = results.map((profile) => ({
-          id: profile.id,
-          name: profile.user?.username || `Candidate #${profile.id}`,
-          role: profile.headline || 'Candidate profile',
-          match: 90,
-          tags: [profile.location || 'Location not set'],
-          experience: profile.years_experience ? `${profile.years_experience} years` : 'Experience not provided',
-          notice: profile.notice_period_days ? `${profile.notice_period_days} days notice` : 'Notice period unknown',
-          culture: 'Fit: —'
-        }))
+
+        this.dashboard.total = response?.count ?? results.length
+        this.dashboard.visible = results.length
+        this.dashboard.withExperience = results.filter((profile) => profile.years_experience !== undefined && profile.years_experience !== null && profile.years_experience !== '').length
+
+        this.candidates = results.map((profile) => {
+          const years = profile.years_experience
+          return {
+            id: profile.id,
+            name: profile.user?.username || `Candidate #${profile.id}`,
+            role: profile.headline || 'Candidate profile',
+            match: profile.extras?.match_score ?? 100,
+            tags: [profile.location || 'Location not set', profile.extras?.primary_skill].filter(Boolean),
+            experience: years ? `${years} years` : 'Experience not provided',
+            notice: profile.notice_period_days ? `${profile.notice_period_days} days notice` : 'Notice period unknown',
+            culture: profile.extras?.culture_fit ?? 'Fit not provided'
+          }
+        })
       } catch (error) {
         console.error('Failed to load candidates', error)
-        this.apiError = 'Unable to load candidates right now.'
-        if (this.candidates.length === 0) {
-          this.candidates = [
-            {
-              name: "Aisha Sha",
-              role: "Senior Software Engineer",
-              match: 92,
-              tags: ["React", "Node.js", "Microservices"],
-              experience: "7 years",
-              notice: "Immediate",
-              culture: "Fit: Excellent",
-            },
-            {
-              name: "John Smith",
-              role: "Full Stack Developer",
-              match: 89,
-              tags: ["Angular", "Express", "MongoDB"],
-              experience: "5 years",
-              notice: "15 days",
-              culture: "Fit: Good",
-            },
-            {
-              name: "Maria Garcia",
-              role: "Data Scientist",
-              match: 93,
-              tags: ["Python", "TensorFlow", "NLP"],
-              experience: "4 years",
-              notice: "30 days",
-              culture: "Fit: Very High",
-            }
-          ]
-        }
+        this.apiError = 'Unable to load candidates right now. Please verify the backend is reachable.'
       }
     }
   }

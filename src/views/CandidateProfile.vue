@@ -1,10 +1,10 @@
 <template>
   <div class="container py-4">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-      <router-link to="/candidates/Data Scientist" class="btn btn-outline-secondary btn-sm">
-        ← Back to Candidates
-      </router-link>
-      <div>
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <router-link to="/candidates/Data Scientist" class="btn btn-outline-secondary btn-sm">
+          ← Back to Candidates
+        </router-link>
+        <div>
         <button class="btn btn-outline-secondary btn-sm me-2" @click="openSchedulePopup">Schedule Interview</button>
         <button class="btn btn-outline-danger btn-sm me-2">Reject Candidate</button>
         <button class="btn btn-outline-dark btn-sm">Add to Compare</button>
@@ -55,6 +55,7 @@
         <div class="tab-content">
           <!-- Experience -->
           <div class="tab-pane fade show active" id="experience">
+            <p v-if="candidate.experience.length === 0" class="text-muted">No experience details provided.</p>
             <div v-for="(exp, index) in candidate.experience" :key="index" class="mb-4">
               <h6 class="fw-bold">{{ exp.title }} at {{ exp.company }}</h6>
               <small class="text-muted d-block mb-1">{{ exp.duration }}</small>
@@ -67,8 +68,8 @@
           <!-- Skills -->
           <div class="tab-pane fade" id="skills">
             <p><strong>Education:</strong> {{ candidate.education }}</p>
-            <p><strong>Skills:</strong> {{ candidate.skills.join(', ') }}</p>
-            <p><strong>Certifications:</strong> {{ candidate.certifications.join(', ') }}</p>
+            <p><strong>Skills:</strong> {{ candidate.skills.length ? candidate.skills.join(', ') : 'Not provided' }}</p>
+            <p><strong>Certifications:</strong> {{ candidate.certifications.length ? candidate.certifications.join(', ') : 'Not provided' }}</p>
           </div>
 
           <!-- Notes -->
@@ -82,6 +83,7 @@
       <div class="col-md-4">
         <div class="card border-0 shadow-sm p-3">
           <h6 class="fw-bold mb-3">Key Scores</h6>
+          <p v-if="candidate.scores.length === 0" class="text-muted mb-0">No score data provided.</p>
           <div v-for="(score, index) in candidate.scores" :key="index" class="mb-3">
             <div class="d-flex justify-content-between">
               <span>{{ score.label }}</span>
@@ -154,15 +156,15 @@ export default {
           certifications: profile.extras?.certifications || [],
           experience: profile.extras?.experience || [],
           scores: [
-            { label: "Overall Match", value: 90 },
-            { label: "Skill Match", value: 88 },
-            { label: "Experience Match", value: 85 },
-            { label: "Culture Fit", value: 80 }
-          ]
+            { label: "Overall Match", value: profile.extras?.score_overall },
+            { label: "Skill Match", value: profile.extras?.score_skills },
+            { label: "Experience Match", value: profile.extras?.score_experience },
+            { label: "Culture Fit", value: profile.extras?.score_culture }
+          ].filter((score) => score.value !== undefined && score.value !== null)
         };
       } catch (error) {
         console.error("Unable to load candidate profile", error);
-        this.apiError = "Unable to load candidate profile. Showing placeholder content.";
+        this.apiError = "Unable to load candidate profile. Please check the backend connection.";
       }
     },
     openSchedulePopup() {

@@ -419,19 +419,18 @@
 </template>
 
 <script>
-import { submitInterviewFeedback } from '@/services/api'
+import { fetchInterview, submitInterviewFeedback } from '@/services/api'
 
 export default {
   name: "InterviewFeedbackForm",
   data() {
     return {
-      interviewId: this.$route.query.interviewId || 1,
-      // Candidate information (placeholder data)
+      interviewId: this.$route.query.interviewId,
       candidateInfo: {
-        name: "Alex Thompson",
-        position: "Senior Software Engineer",
-        interviewDate: "November 4, 2024",
-        interviewType: "Technical Round"
+        name: "Loading candidate...",
+        position: "",
+        interviewDate: "",
+        interviewType: ""
       },
 
       // Feedback form data
@@ -457,10 +456,45 @@ export default {
         recommendation: "",
         justification: ""
       }
-    };
+      };
+  },
+  created() {
+    if (this.interviewId) {
+      this.loadInterview()
+    }
   },
   methods: {
+    async loadInterview() {
+      try {
+        const interview = await fetchInterview(this.interviewId)
+        const application = interview.application || {}
+        const candidate = application.candidate || {}
+        const job = application.job || {}
+
+        this.candidateInfo = {
+          name: candidate.user?.username || candidate.user?.email || candidate.user?.first_name || 'Candidate',
+          position: job.title || 'Role not provided',
+          interviewDate: interview.scheduled_start
+            ? new Date(interview.scheduled_start).toLocaleString()
+            : 'Date not provided',
+          interviewType: interview.status || 'INTERVIEW'
+        }
+      } catch (error) {
+        console.error('Unable to load interview details', error)
+        this.candidateInfo = {
+          name: 'Candidate',
+          position: 'Role not provided',
+          interviewDate: 'Date not provided',
+          interviewType: 'INTERVIEW'
+        }
+      }
+    },
+
     async submitFeedback() {
+      if (!this.interviewId) {
+        alert('❌ Missing interview reference. Please open the form from a scheduled interview entry.')
+        return
+      }
       // Validate all required fields are filled
       if (!this.validateForm()) {
         alert("❌ Please fill in all required fields before submitting.");
@@ -487,12 +521,13 @@ export default {
             `Improvements: ${this.feedback.improvements}`,
             `Additional: ${this.feedback.additionalComments}`
           ].join('\n'),
-          recommend_hire: this.feedback.recommendation === "Hire",
+          recommend_hire: ['Strongly Recommend', 'Recommend'].includes(this.feedback.recommendation),
           extras: {
             communication: this.feedback.communication,
             teamwork: this.feedback.teamwork,
             culturalFit: this.feedback.culturalFit,
             justification: this.feedback.justification,
+            recommendation: this.feedback.recommendation,
             avgRating
           }
         })
