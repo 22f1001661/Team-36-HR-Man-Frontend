@@ -52,22 +52,12 @@
                   >
                 </div>
 
-                <!-- Select the experience to launch -->
-                <div class="mb-3">
-                  <label for="userRole" class="form-label">Continue to</label>
-                  <select
-                    id="userRole"
-                    class="form-select"
-                    v-model="selectedRole"
-                  >
-                    <option value="candidate">Candidate Dashboard</option>
-                    <option value="ta">Talent Acquisition Dashboard</option>
-                    <option value="admin">IT/Security Admin Dashboard</option>
-                    <option value="interviewer">Interview Panel Portal</option>
-                  </select>
-                  <small class="text-muted d-block mt-1">
-                    We will open the matching workspace after you sign in.
-                  </small>
+                <!-- Role is now detected automatically after login -->
+                <div class="mb-3 alert alert-light border">
+                  <div class="fw-semibold mb-1">Smart routing</div>
+                  <p class="mb-0 small text-muted">
+                    We will direct you to the right workspace based on your account role after you sign in.
+                  </p>
                 </div>
 
                 <!-- Forgot Password Link -->
@@ -114,7 +104,6 @@ export default {
       email: '',
       password: '',
       loading: false,
-      selectedRole: 'candidate',
       roleRoutes: {
         candidate: '/dashboard',
         ta: '/ta_dashboard',
@@ -154,16 +143,19 @@ export default {
 
         localStorage.setItem('authToken', tokenResponse.token)
 
+        let derivedRole = 'candidate'
         let profileMessage = ''
+
         try {
           const profile = await fetchMyProfile()
           profileMessage = ` Logged in as ${profile.user?.username || this.email}.`
+          derivedRole = this.getRoleFromProfile(profile)
         } catch (profileError) {
           console.warn('Profile fetch failed', profileError)
         }
 
-        const nextRoute = this.roleRoutes[this.selectedRole] || '/dashboard'
-        alert(`✅ Welcome back!${profileMessage}\nNavigating to the ${this.getRoleLabel(this.selectedRole)} experience.`)
+        const nextRoute = this.roleRoutes[derivedRole] || '/dashboard'
+        alert(`✅ Welcome back!${profileMessage}\nNavigating to the ${this.getRoleLabel(derivedRole)} experience based on your role.`)
         this.$router.push(nextRoute)
       } catch (error) {
         alert(`❌ Login failed. ${error.message}`)
@@ -203,6 +195,24 @@ export default {
         interviewer: 'Interview Panel'
       }
       return labels[role] || 'Candidate'
+    },
+    getRoleFromProfile(profile) {
+      const possibleRole = profile?.role
+        || profile?.user?.role
+        || profile?.user_type
+        || profile?.user?.user_type
+        || profile?.user?.groups?.[0]
+
+      const normalizedRole = typeof possibleRole === 'string'
+        ? possibleRole.toLowerCase()
+        : undefined
+
+      if (normalizedRole && this.roleRoutes[normalizedRole]) {
+        return normalizedRole
+      }
+
+      // fall back to default candidate experience
+      return 'candidate'
     }
 
 
