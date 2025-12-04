@@ -36,3 +36,9 @@ Backend Repository:
 - Current Deployed Link: https://hrmanagementsystem.pythonanywhere.com/ (might not have latest changes in deployed version)
 - AI microservice: https://github.com/bhardvaja/Team-36-HR-Man-AI
 - AI microservice Deployed Link: not deployed yet
+
+---
+
+Read important/ folder for other microservices details and API documentations.
+
+- important/backend-api.yml

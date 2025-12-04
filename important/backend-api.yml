@@ -1,0 +1,1881 @@
+openapi: 3.0.3
+info:
+  title: HR Management Platform API
+  version: 1.0.0
+  description:
+    Interactive reference for the HR platform's REST APIs. This documentation
+    is automatically generated so any new app or endpoint added to the project is
+    immediately discoverable.
+  contact:
+    name: HR Platform Engineering
+  license:
+    name: Proprietary
+paths:
+  /api/auth/token/:
+    post:
+      operationId: auth_token_create
+      description:
+        "Authenticates the provided credentials and returns a reusable
+        token that can authorize future API calls via the `Authorization: Token` header."
+      summary: Obtain API token
+      tags:
+        - Authentication
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/AuthTokenRequestRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/AuthTokenRequestRequest"
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthTokenRequestRequest"
+        required: true
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthTokenResponse"
+          description: ""
+  /api/auth/token/revoke/:
+    post:
+      operationId: auth_token_revoke_create
+      description:
+        Deletes the token associated with the authenticated user, forcing
+        a new login.
+      summary: Revoke current token
+      tags:
+        - Authentication
+      security:
+        - tokenAuth: []
+        - cookieAuth: []
+      responses:
+        "204":
+          description: Token successfully revoked.
+  /api/candidate-profiles/:
+    get:
+      operationId: candidate_profiles_list
+      description:
+        Paginated listing of candidate profiles. Recruiters can see every
+        profile while candidates are limited to their own data. Use the filtering
+        parameters below to narrow the result set.
+      summary: List candidate profiles
+      parameters:
+        - in: query
+          name: location
+          schema:
+            type: string
+          description: Case-insensitive match on the candidate's preferred location.
+        - in: query
+          name: max_years_experience
+          schema:
+            type: number
+          description: Return candidates with at most this many years of experience.
+        - in: query
+          name: min_years_experience
+          schema:
+            type: number
+          description: Return candidates with at least this many years of experience.
+        - name: page
+          required: false
+          in: query
+          description: A page number within the paginated result set.
+          schema:
+            type: integer
+        - in: query
+          name: search
+          schema:
+            type: string
+          description:
+            Substring match against the candidate headline and username to
+            help recruiters quickly locate a profile.
+      tags:
+        - Candidates
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedCandidateProfileList"
+          description: ""
+    post:
+      operationId: candidate_profiles_create
+      description:
+        Candidates can create their own profile while recruiters can specify
+        the `user_id` to create one on behalf of someone else.
+      summary: Create a candidate profile
+      tags:
+        - Candidates
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CandidateProfileRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/CandidateProfileRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/CandidateProfileRequest"
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidateProfile"
+          description: ""
+  /api/candidate-profiles/{id}/:
+    get:
+      operationId: candidate_profiles_retrieve
+      description: Expose CRUD operations for candidate profiles.
+      summary: Retrieve a candidate profile
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          description: A unique integer value identifying this Candidate Profile.
+          required: true
+      tags:
+        - Candidates
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidateProfile"
+          description: ""
+    put:
+      operationId: candidate_profiles_update
+      description: Expose CRUD operations for candidate profiles.
+      summary: Replace a candidate profile
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          description: A unique integer value identifying this Candidate Profile.
+          required: true
+      tags:
+        - Candidates
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CandidateProfileRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/CandidateProfileRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/CandidateProfileRequest"
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidateProfile"
+          description: ""
+    patch:
+      operationId: candidate_profiles_partial_update
+      description: Expose CRUD operations for candidate profiles.
+      summary: Partially update a candidate profile
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          description: A unique integer value identifying this Candidate Profile.
+          required: true
+      tags:
+        - Candidates
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchedCandidateProfileRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/PatchedCandidateProfileRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/PatchedCandidateProfileRequest"
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidateProfile"
+          description: ""
+    delete:
+      operationId: candidate_profiles_destroy
+      description: Expose CRUD operations for candidate profiles.
+      summary: Delete a candidate profile
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          description: A unique integer value identifying this Candidate Profile.
+          required: true
+      tags:
+        - Candidates
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "204":
+          description: Profile deleted
+  /api/interview-feedback/:
+    get:
+      operationId: interview_feedback_list
+      description: Browse submitted feedback per interview and reviewer.
+      summary: List interview feedback
+      parameters:
+        - in: query
+          name: interview
+          schema:
+            type: integer
+          description: Only return feedback submitted for the specified interview ID.
+        - name: page
+          required: false
+          in: query
+          description: A page number within the paginated result set.
+          schema:
+            type: integer
+        - in: query
+          name: reviewer
+          schema:
+            type: integer
+          description: Only return feedback authored by the specified user ID.
+      tags:
+        - Interview Feedback
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedInterviewFeedbackList"
+          description: ""
+    post:
+      operationId: interview_feedback_create
+      description: Capture interviewer feedback for completed rounds.
+      summary: Submit interview feedback
+      tags:
+        - Interview Feedback
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InterviewFeedbackRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/InterviewFeedbackRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/InterviewFeedbackRequest"
+        required: true
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InterviewFeedback"
+          description: ""
+  /api/interview-feedback/{id}/:
+    get:
+      operationId: interview_feedback_retrieve
+      description: Capture interviewer feedback for completed rounds.
+      summary: Retrieve interview feedback
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          description: A unique integer value identifying this interview feedback.
+          required: true
+      tags:
+        - Interview Feedback
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InterviewFeedback"
+          description: ""
+    put:
+      operationId: interview_feedback_update
+      description: Capture interviewer feedback for completed rounds.
+      summary: Replace interview feedback
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          description: A unique integer value identifying this interview feedback.
+          required: true
+      tags:
+        - Interview Feedback
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InterviewFeedbackRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/InterviewFeedbackRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/InterviewFeedbackRequest"
+        required: true
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InterviewFeedback"
+          description: ""
+    patch:
+      operationId: interview_feedback_partial_update
+      description: Capture interviewer feedback for completed rounds.
+      summary: Partially update interview feedback
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          description: A unique integer value identifying this interview feedback.
+          required: true
+      tags:
+        - Interview Feedback
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchedInterviewFeedbackRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/PatchedInterviewFeedbackRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/PatchedInterviewFeedbackRequest"
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InterviewFeedback"
+          description: ""
+    delete:
+      operationId: interview_feedback_destroy
+      description: Capture interviewer feedback for completed rounds.
+      summary: Delete interview feedback
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          description: A unique integer value identifying this interview feedback.
+          required: true
+      tags:
+        - Interview Feedback
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "204":
+          description: Feedback removed
+  /api/interviews/:
+    get:
+      operationId: interviews_list
+      description: Browse scheduled interviews with helpful date and status filters.
+      summary: List interviews
+      parameters:
+        - in: query
+          name: application
+          schema:
+            type: integer
+          description: Only return interviews tied to the specified application ID.
+        - name: page
+          required: false
+          in: query
+          description: A page number within the paginated result set.
+          schema:
+            type: integer
+        - in: query
+          name: round_number
+          schema:
+            type: integer
+          description: Limit to a given round number.
+        - in: query
+          name: scheduled_after
+          schema:
+            type: string
+            format: date-time
+          description: Return interviews starting on/after the provided ISO datetime.
+        - in: query
+          name: scheduled_before
+          schema:
+            type: string
+            format: date-time
+          description: Return interviews starting on/before the provided ISO datetime.
+        - in: query
+          name: status
+          schema:
+            type: string
+          description: Filter by interview status (SCHEDULED, DONE, CANCELLED).
+      tags:
+        - Interviews
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedInterviewList"
+          description: ""
+    post:
+      operationId: interviews_create
+      description: CRUD endpoints for interviews.
+      summary: Schedule an interview
+      tags:
+        - Interviews
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InterviewRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/InterviewRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/InterviewRequest"
+        required: true
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Interview"
+          description: ""
+  /api/interviews/{id}/:
+    get:
+      operationId: interviews_retrieve
+      description: CRUD endpoints for interviews.
+      summary: Retrieve an interview
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          description: A unique integer value identifying this interview.
+          required: true
+      tags:
+        - Interviews
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Interview"
+          description: ""
+    put:
+      operationId: interviews_update
+      description: CRUD endpoints for interviews.
+      summary: Replace an interview
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          description: A unique integer value identifying this interview.
+          required: true
+      tags:
+        - Interviews
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InterviewRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/InterviewRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/InterviewRequest"
+        required: true
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Interview"
+          description: ""
+    patch:
+      operationId: interviews_partial_update
+      description: CRUD endpoints for interviews.
+      summary: Partially update an interview
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          description: A unique integer value identifying this interview.
+          required: true
+      tags:
+        - Interviews
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchedInterviewRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/PatchedInterviewRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/PatchedInterviewRequest"
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Interview"
+          description: ""
+    delete:
+      operationId: interviews_destroy
+      description: CRUD endpoints for interviews.
+      summary: Delete an interview
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          description: A unique integer value identifying this interview.
+          required: true
+      tags:
+        - Interviews
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "204":
+          description: Interview removed
+  /api/job-applications/:
+    get:
+      operationId: job_applications_list
+      description: Browse applications with filters for job, candidate, and status.
+      summary: List job applications
+      parameters:
+        - in: query
+          name: candidate
+          schema:
+            type: integer
+          description: Return applications submitted by the given candidate ID.
+        - in: query
+          name: external_ref
+          schema:
+            type: string
+          description: Filter by an external ATS reference ID for the application.
+        - in: query
+          name: job
+          schema:
+            type: integer
+          description: Return applications for the given job ID.
+        - name: page
+          required: false
+          in: query
+          description: A page number within the paginated result set.
+          schema:
+            type: integer
+        - in: query
+          name: source
+          schema:
+            type: string
+          description: Filter by application source tag (Referral, LinkedIn, etc.).
+        - in: query
+          name: status
+          schema:
+            type: string
+          description: Filter by workflow status (APPLIED, INTERVIEW, HIRED, etc.).
+      tags:
+        - Job Applications
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedJobApplicationList"
+          description: ""
+    post:
+      operationId: job_applications_create
+      description: Create a new application by specifying `job_id` and `candidate_id`.
+      summary: Submit a job application
+      tags:
+        - Job Applications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobApplicationRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/JobApplicationRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/JobApplicationRequest"
+        required: true
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobApplication"
+          description: ""
+  /api/job-applications/{id}/:
+    get:
+      operationId: job_applications_retrieve
+      description: CRUD endpoints for job applications.
+      summary: Retrieve a job application
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          description: A unique integer value identifying this job application.
+          required: true
+      tags:
+        - Job Applications
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobApplication"
+          description: ""
+    put:
+      operationId: job_applications_update
+      description: CRUD endpoints for job applications.
+      summary: Replace a job application
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          description: A unique integer value identifying this job application.
+          required: true
+      tags:
+        - Job Applications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobApplicationRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/JobApplicationRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/JobApplicationRequest"
+        required: true
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobApplication"
+          description: ""
+    patch:
+      operationId: job_applications_partial_update
+      description: CRUD endpoints for job applications.
+      summary: Partially update a job application
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          description: A unique integer value identifying this job application.
+          required: true
+      tags:
+        - Job Applications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchedJobApplicationRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/PatchedJobApplicationRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/PatchedJobApplicationRequest"
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobApplication"
+          description: ""
+    delete:
+      operationId: job_applications_destroy
+      description: CRUD endpoints for job applications.
+      summary: Delete a job application
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          description: A unique integer value identifying this job application.
+          required: true
+      tags:
+        - Job Applications
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "204":
+          description: Application removed
+  /api/jobs/:
+    get:
+      operationId: jobs_list
+      description: Paginated listing of job postings with helpful filters.
+      summary: List job postings
+      parameters:
+        - in: query
+          name: company_name
+          schema:
+            type: string
+          description: Filter by the hiring company name (case-insensitive).
+        - in: query
+          name: external_ref
+          schema:
+            type: string
+          description: Filter by an external ATS reference ID.
+        - in: query
+          name: is_published
+          schema:
+            type: boolean
+          description: Limit to published/unpublished postings.
+        - in: query
+          name: location
+          schema:
+            type: string
+          description: Filter by job location.
+        - name: page
+          required: false
+          in: query
+          description: A page number within the paginated result set.
+          schema:
+            type: integer
+        - in: query
+          name: title
+          schema:
+            type: string
+          description: Filter by the job title (case-insensitive substring match).
+      tags:
+        - Jobs
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedJobList"
+          description: ""
+    post:
+      operationId: jobs_create
+      description: Manage job postings for the hiring process.
+      summary: Create a job posting
+      tags:
+        - Jobs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/JobRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/JobRequest"
+        required: true
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+          description: ""
+  /api/jobs/{id}/:
+    get:
+      operationId: jobs_retrieve
+      description: Manage job postings for the hiring process.
+      summary: Retrieve a job posting
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          description: A unique integer value identifying this job.
+          required: true
+      tags:
+        - Jobs
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+          description: ""
+    put:
+      operationId: jobs_update
+      description: Manage job postings for the hiring process.
+      summary: Replace a job posting
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          description: A unique integer value identifying this job.
+          required: true
+      tags:
+        - Jobs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/JobRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/JobRequest"
+        required: true
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+          description: ""
+    patch:
+      operationId: jobs_partial_update
+      description: Manage job postings for the hiring process.
+      summary: Partially update a job posting
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          description: A unique integer value identifying this job.
+          required: true
+      tags:
+        - Jobs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchedJobRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/PatchedJobRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/PatchedJobRequest"
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+          description: ""
+    delete:
+      operationId: jobs_destroy
+      description: Manage job postings for the hiring process.
+      summary: Delete a job posting
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          description: A unique integer value identifying this job.
+          required: true
+      tags:
+        - Jobs
+      security:
+        - cookieAuth: []
+        - basicAuth: []
+        - tokenAuth: []
+      responses:
+        "204":
+          description: Job removed
+  /api/profiles/me/:
+    get:
+      operationId: profiles_me_retrieve
+      description: Return the authenticated user's profile.
+      summary: Current user's profile
+      tags:
+        - Accounts
+      security:
+        - tokenAuth: []
+        - cookieAuth: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+          description: ""
+components:
+  schemas:
+    AuthTokenRequestRequest:
+      type: object
+      description: Credential payload exchanged for an auth token.
+      properties:
+        username:
+          type: string
+          minLength: 1
+          description: Username for the account
+        password:
+          type: string
+          minLength: 1
+          description: Password for the account
+      required:
+        - password
+        - username
+    AuthTokenResponse:
+      type: object
+      description: Response body returned after issuing a token.
+      properties:
+        token:
+          type: string
+          description: Issued authentication token
+        user_id:
+          type: integer
+          description: Primary key of the authenticated user
+        username:
+          type: string
+          description: Username of the authenticated user
+        email:
+          type: string
+          format: email
+          description: Email address associated with the authenticated user
+      required:
+        - email
+        - token
+        - user_id
+        - username
+    CandidateProfile:
+      type: object
+      description: Serializer powering CRUD operations for candidate profiles.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        user:
+          allOf:
+            - $ref: "#/components/schemas/UserSummary"
+          readOnly: true
+        headline:
+          type: string
+          maxLength: 200
+        location:
+          type: string
+          maxLength: 120
+        years_experience:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,1})?$
+        notice_period_days:
+          type: integer
+        availability_date:
+          type: string
+          format: date
+          nullable: true
+        resume_file:
+          type: string
+          format: uri
+          nullable: true
+        external_ref:
+          type: string
+          maxLength: 128
+        extras: {}
+      required:
+        - id
+        - user
+    CandidateProfileRequest:
+      type: object
+      description: Serializer powering CRUD operations for candidate profiles.
+      properties:
+        user_id:
+          type: integer
+          writeOnly: true
+          description: User account that owns this candidate profile
+        headline:
+          type: string
+          maxLength: 200
+        location:
+          type: string
+          maxLength: 120
+        years_experience:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,1})?$
+        notice_period_days:
+          type: integer
+        availability_date:
+          type: string
+          format: date
+          nullable: true
+        resume_file:
+          type: string
+          format: binary
+          nullable: true
+        external_ref:
+          type: string
+          maxLength: 128
+        extras: {}
+    CandidateSummary:
+      type: object
+      description: Lightweight projection of a candidate profile.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        user:
+          allOf:
+            - $ref: "#/components/schemas/UserSummary"
+          readOnly: true
+        headline:
+          type: string
+          readOnly: true
+        location:
+          type: string
+          readOnly: true
+        years_experience:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,1})?$
+          readOnly: true
+      required:
+        - headline
+        - id
+        - location
+        - user
+        - years_experience
+    Interview:
+      type: object
+      description: Serializer managing interview schedules and panels.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        application:
+          allOf:
+            - $ref: "#/components/schemas/JobApplicationSummary"
+          readOnly: true
+        round_number:
+          type: integer
+        scheduled_start:
+          type: string
+          format: date-time
+        scheduled_end:
+          type: string
+          format: date-time
+        meeting_link:
+          type: string
+          format: uri
+          maxLength: 200
+        panel:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserSummary"
+          readOnly: true
+        status:
+          $ref: "#/components/schemas/InterviewStatusEnum"
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        external_ref:
+          type: string
+          maxLength: 128
+        extras: {}
+      required:
+        - application
+        - created_at
+        - id
+        - panel
+        - scheduled_end
+        - scheduled_start
+    InterviewFeedback:
+      type: object
+      description: Serializer for interviewer feedback submissions.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        interview:
+          allOf:
+            - $ref: "#/components/schemas/Interview"
+          readOnly: true
+        reviewer:
+          allOf:
+            - $ref: "#/components/schemas/UserSummary"
+          readOnly: true
+        overall_score:
+          type: integer
+        comments:
+          type: string
+        recommend_hire:
+          type: boolean
+        submitted_at:
+          type: string
+          format: date-time
+          readOnly: true
+        extras: {}
+      required:
+        - id
+        - interview
+        - reviewer
+        - submitted_at
+    InterviewFeedbackRequest:
+      type: object
+      description: Serializer for interviewer feedback submissions.
+      properties:
+        interview_id:
+          type: integer
+          writeOnly: true
+          description: Interview being reviewed
+        overall_score:
+          type: integer
+        comments:
+          type: string
+        recommend_hire:
+          type: boolean
+        extras: {}
+      required:
+        - interview_id
+    InterviewRequest:
+      type: object
+      description: Serializer managing interview schedules and panels.
+      properties:
+        application_id:
+          type: integer
+          writeOnly: true
+          description: Application this interview belongs to
+        round_number:
+          type: integer
+        scheduled_start:
+          type: string
+          format: date-time
+        scheduled_end:
+          type: string
+          format: date-time
+        meeting_link:
+          type: string
+          format: uri
+          maxLength: 200
+        panel_ids:
+          type: array
+          items:
+            type: integer
+            writeOnly: true
+          writeOnly: true
+          description: List of user IDs participating in the interview
+        status:
+          $ref: "#/components/schemas/InterviewStatusEnum"
+        external_ref:
+          type: string
+          maxLength: 128
+        extras: {}
+      required:
+        - application_id
+        - scheduled_end
+        - scheduled_start
+    InterviewStatusEnum:
+      enum:
+        - SCHEDULED
+        - DONE
+        - CANCELLED
+      type: string
+      description: |-
+        * `SCHEDULED` - Scheduled
+        * `DONE` - Done
+        * `CANCELLED` - Cancelled
+    Job:
+      type: object
+      description: Full representation of a job posting.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        company_name:
+          type: string
+          maxLength: 200
+        title:
+          type: string
+          maxLength: 160
+        location:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+        total_rounds_planned:
+          type: integer
+        created_by:
+          allOf:
+            - $ref: "#/components/schemas/UserSummary"
+          readOnly: true
+        is_published:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        external_ref:
+          type: string
+          maxLength: 128
+        extras: {}
+      required:
+        - company_name
+        - created_at
+        - created_by
+        - description
+        - id
+        - title
+    JobApplication:
+      type: object
+      description: Serializer for managing job applications.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        job:
+          allOf:
+            - $ref: "#/components/schemas/JobSummary"
+          readOnly: true
+        candidate:
+          allOf:
+            - $ref: "#/components/schemas/CandidateSummary"
+          readOnly: true
+        status:
+          $ref: "#/components/schemas/StatusAccEnum"
+        current_round:
+          type: integer
+        applied_at:
+          type: string
+          format: date-time
+          readOnly: true
+        cover_letter:
+          type: string
+        source:
+          type: string
+          maxLength: 80
+        ai_summary: {}
+        external_ref:
+          type: string
+          maxLength: 128
+        extras: {}
+      required:
+        - applied_at
+        - candidate
+        - id
+        - job
+    JobApplicationRequest:
+      type: object
+      description: Serializer for managing job applications.
+      properties:
+        job_id:
+          type: integer
+          writeOnly: true
+          description: Job this application targets
+        candidate_id:
+          type: integer
+          writeOnly: true
+          description: Candidate submitting the application
+        status:
+          $ref: "#/components/schemas/StatusAccEnum"
+        current_round:
+          type: integer
+        cover_letter:
+          type: string
+        source:
+          type: string
+          maxLength: 80
+        ai_summary: {}
+        external_ref:
+          type: string
+          maxLength: 128
+        extras: {}
+      required:
+        - candidate_id
+        - job_id
+    JobApplicationSummary:
+      type: object
+      description: Small helper serializer surfaced from related APIs.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        job:
+          allOf:
+            - $ref: "#/components/schemas/JobSummary"
+          readOnly: true
+        candidate:
+          allOf:
+            - $ref: "#/components/schemas/CandidateSummary"
+          readOnly: true
+        status:
+          allOf:
+            - $ref: "#/components/schemas/StatusAccEnum"
+          readOnly: true
+        current_round:
+          type: integer
+          readOnly: true
+      required:
+        - candidate
+        - current_round
+        - id
+        - job
+        - status
+    JobRequest:
+      type: object
+      description: Full representation of a job posting.
+      properties:
+        company_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        title:
+          type: string
+          minLength: 1
+          maxLength: 160
+        location:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          minLength: 1
+        total_rounds_planned:
+          type: integer
+        is_published:
+          type: boolean
+        external_ref:
+          type: string
+          maxLength: 128
+        extras: {}
+      required:
+        - company_name
+        - description
+        - title
+    JobSummary:
+      type: object
+      description: Condensed representation used within nested serializers.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        company_name:
+          type: string
+          readOnly: true
+        location:
+          type: string
+          readOnly: true
+      required:
+        - company_name
+        - id
+        - location
+        - title
+    PaginatedCandidateProfileList:
+      type: object
+      required:
+        - count
+        - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/CandidateProfile"
+    PaginatedInterviewFeedbackList:
+      type: object
+      required:
+        - count
+        - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/InterviewFeedback"
+    PaginatedInterviewList:
+      type: object
+      required:
+        - count
+        - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/Interview"
+    PaginatedJobApplicationList:
+      type: object
+      required:
+        - count
+        - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobApplication"
+    PaginatedJobList:
+      type: object
+      required:
+        - count
+        - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/Job"
+    PatchedCandidateProfileRequest:
+      type: object
+      description: Serializer powering CRUD operations for candidate profiles.
+      properties:
+        user_id:
+          type: integer
+          writeOnly: true
+          description: User account that owns this candidate profile
+        headline:
+          type: string
+          maxLength: 200
+        location:
+          type: string
+          maxLength: 120
+        years_experience:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,1})?$
+        notice_period_days:
+          type: integer
+        availability_date:
+          type: string
+          format: date
+          nullable: true
+        resume_file:
+          type: string
+          format: binary
+          nullable: true
+        external_ref:
+          type: string
+          maxLength: 128
+        extras: {}
+    PatchedInterviewFeedbackRequest:
+      type: object
+      description: Serializer for interviewer feedback submissions.
+      properties:
+        interview_id:
+          type: integer
+          writeOnly: true
+          description: Interview being reviewed
+        overall_score:
+          type: integer
+        comments:
+          type: string
+        recommend_hire:
+          type: boolean
+        extras: {}
+    PatchedInterviewRequest:
+      type: object
+      description: Serializer managing interview schedules and panels.
+      properties:
+        application_id:
+          type: integer
+          writeOnly: true
+          description: Application this interview belongs to
+        round_number:
+          type: integer
+        scheduled_start:
+          type: string
+          format: date-time
+        scheduled_end:
+          type: string
+          format: date-time
+        meeting_link:
+          type: string
+          format: uri
+          maxLength: 200
+        panel_ids:
+          type: array
+          items:
+            type: integer
+            writeOnly: true
+          writeOnly: true
+          description: List of user IDs participating in the interview
+        status:
+          $ref: "#/components/schemas/InterviewStatusEnum"
+        external_ref:
+          type: string
+          maxLength: 128
+        extras: {}
+    PatchedJobApplicationRequest:
+      type: object
+      description: Serializer for managing job applications.
+      properties:
+        job_id:
+          type: integer
+          writeOnly: true
+          description: Job this application targets
+        candidate_id:
+          type: integer
+          writeOnly: true
+          description: Candidate submitting the application
+        status:
+          $ref: "#/components/schemas/StatusAccEnum"
+        current_round:
+          type: integer
+        cover_letter:
+          type: string
+        source:
+          type: string
+          maxLength: 80
+        ai_summary: {}
+        external_ref:
+          type: string
+          maxLength: 128
+        extras: {}
+    PatchedJobRequest:
+      type: object
+      description: Full representation of a job posting.
+      properties:
+        company_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        title:
+          type: string
+          minLength: 1
+          maxLength: 160
+        location:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          minLength: 1
+        total_rounds_planned:
+          type: integer
+        is_published:
+          type: boolean
+        external_ref:
+          type: string
+          maxLength: 128
+        extras: {}
+    Profile:
+      type: object
+      description: Serializer for a user's HR platform profile.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        user:
+          allOf:
+            - $ref: "#/components/schemas/UserSummary"
+          readOnly: true
+        role:
+          allOf:
+            - $ref: "#/components/schemas/RoleEnum"
+          readOnly: true
+        phone:
+          type: string
+          readOnly: true
+        tz:
+          type: string
+          readOnly: true
+        extras:
+          readOnly: true
+      required:
+        - extras
+        - id
+        - phone
+        - role
+        - tz
+        - user
+    RoleEnum:
+      enum:
+        - HR
+        - RECRUITER
+        - HIRING_MANAGER
+        - INTERVIEWER
+        - CANDIDATE
+      type: string
+      description: |-
+        * `HR` - HR
+        * `RECRUITER` - Recruiter
+        * `HIRING_MANAGER` - Hiring Manager
+        * `INTERVIEWER` - Interviewer
+        * `CANDIDATE` - Candidate
+    StatusAccEnum:
+      enum:
+        - APPLIED
+        - UNDER_REVIEW
+        - SHORTLISTED
+        - INTERVIEW
+        - OFFERED
+        - REJECTED
+        - HIRED
+      type: string
+      description: |-
+        * `APPLIED` - Applied
+        * `UNDER_REVIEW` - Under Review
+        * `SHORTLISTED` - Shortlisted
+        * `INTERVIEW` - Interview
+        * `OFFERED` - Offered
+        * `REJECTED` - Rejected
+        * `HIRED` - Hired
+    UserSummary:
+      type: object
+      description: Lightweight projection of Django's user model.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        username:
+          type: string
+          description:
+            Required. 150 characters or fewer. Letters, digits and @/./+/-/_
+            only.
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          title: Email address
+          maxLength: 254
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+      required:
+        - id
+        - username
+    UserSummaryRequest:
+      type: object
+      description: Lightweight projection of Django's user model.
+      properties:
+        username:
+          type: string
+          minLength: 1
+          description:
+            Required. 150 characters or fewer. Letters, digits and @/./+/-/_
+            only.
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          title: Email address
+          maxLength: 254
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+      required:
+        - username
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
+    tokenAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+      description:
+        Token-based authentication that accepts either `Token <key>` or
+        a raw token value in the Authorization header so the Swagger UI's Authorize
+        dialog works without extra formatting.
