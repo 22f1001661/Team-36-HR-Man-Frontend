@@ -18,9 +18,9 @@
               <a class="nav-link" href="#">Submitted Feedback</a>
             </li>
             <li class="nav-item dropdown">
-              <a class="nav-link dropdown-toggle" href="#" id="panelDropdown" role="button" 
+              <a class="nav-link dropdown-toggle" href="#" id="panelDropdown" role="button"
                  data-bs-toggle="dropdown" aria-expanded="false">
-                Panel Member
+                {{ currentUserName }}
               </a>
               <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="panelDropdown">
                 <li><a class="dropdown-item" href="#">Profile</a></li>
@@ -419,13 +419,14 @@
 </template>
 
 <script>
-import { fetchInterview, submitInterviewFeedback } from '@/services/api'
+import { fetchInterview, fetchMyProfile, submitInterviewFeedback } from '@/services/api'
 
 export default {
   name: "InterviewFeedbackForm",
   data() {
     return {
       interviewId: this.$route.query.interviewId,
+      currentUserName: 'Panel Member',
       candidateInfo: {
         name: "Loading candidate...",
         position: "",
@@ -456,14 +457,35 @@ export default {
         recommendation: "",
         justification: ""
       }
-      };
+    }
   },
   created() {
     if (this.interviewId) {
       this.loadInterview()
     }
+    this.loadProfile()
   },
   methods: {
+    formatUserName(user = {}) {
+      if (!user) return ''
+      const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ').trim()
+      if (fullName) return fullName
+      if (user.username) return user.username
+      if (user.email) return user.email.split('@')[0]
+      return ''
+    },
+
+    async loadProfile() {
+      try {
+        const profile = await fetchMyProfile()
+        const userName = this.formatUserName(profile.user) || 'Panel Member'
+        this.currentUserName = userName
+      } catch (error) {
+        console.error('Unable to load profile', error)
+        this.currentUserName = 'Panel Member'
+      }
+    },
+
     async loadInterview() {
       try {
         const interview = await fetchInterview(this.interviewId)
@@ -471,8 +493,10 @@ export default {
         const candidate = application.candidate || {}
         const job = application.job || {}
 
+        const candidateName = this.formatUserName(candidate.user) || 'Candidate'
+
         this.candidateInfo = {
-          name: candidate.user?.username || candidate.user?.email || candidate.user?.first_name || 'Candidate',
+          name: candidateName,
           position: job.title || 'Role not provided',
           interviewDate: interview.scheduled_start
             ? new Date(interview.scheduled_start).toLocaleString()
@@ -511,6 +535,8 @@ export default {
           parseInt(this.feedback.overallRating)
         ) / 6;
 
+        const recommendHire = this.isPositiveRecommendation(this.feedback.recommendation)
+
         await submitInterviewFeedback({
           interview_id: Number(this.interviewId),
           overall_score: Number(this.feedback.overallRating),
@@ -521,7 +547,7 @@ export default {
             `Improvements: ${this.feedback.improvements}`,
             `Additional: ${this.feedback.additionalComments}`
           ].join('\n'),
-          recommend_hire: ['Strongly Recommend', 'Recommend'].includes(this.feedback.recommendation),
+          recommend_hire: recommendHire,
           extras: {
             communication: this.feedback.communication,
             teamwork: this.feedback.teamwork,
@@ -573,6 +599,10 @@ export default {
         this.feedback.recommendation &&
         this.feedback.justification.trim()
       );
+    },
+
+    isPositiveRecommendation(recommendation) {
+      return ['Strongly Recommend', 'Recommend'].includes(recommendation)
     },
 
     handleLogout() {

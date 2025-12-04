@@ -224,11 +224,13 @@
 </template>
 
 <script>
+import { fetchMyProfile } from '@/services/api'
+
 export default {
   name: 'CandidateDashboard',
   data() {
     return {
-      userName: 'Alex Johnson',
+      userName: 'Loading profile...',
       currentDate: 'Wednesday, October 15',
       profileCompleteness: 80,
       activeTab: 'recommended',
@@ -292,12 +294,41 @@ export default {
     // Set current date
     const options = { weekday: 'long', month: 'long', day: 'numeric' }
     this.currentDate = new Date().toLocaleDateString('en-US', options)
-    
-    // Load user data from localStorage (mock)
-    const userEmail = localStorage.getItem('userEmail') || 'alex.johnson@email.com'
-    this.userName = userEmail.split('@')[0].replace('.', ' ').split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+
+    this.loadUserProfile()
   },
   methods: {
+    async loadUserProfile() {
+      try {
+        const profile = await fetchMyProfile()
+        const user = profile.user || {}
+        const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ').trim()
+
+        if (fullName) {
+          this.userName = fullName
+          return
+        }
+
+        if (user.username) {
+          this.userName = user.username
+          return
+        }
+
+        if (user.email) {
+          this.userName = user.email.split('@')[0]
+          return
+        }
+      } catch (error) {
+        console.error('Unable to load user profile', error)
+      }
+
+      // Fallback to any locally stored identifier
+      const fallbackEmail = localStorage.getItem('userEmail')
+      this.userName = fallbackEmail
+        ? fallbackEmail.split('@')[0].replace('.', ' ').split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+        : 'Candidate'
+    },
+
     toggleSave(job) {
       job.saved = !job.saved
       if (job.saved) {
