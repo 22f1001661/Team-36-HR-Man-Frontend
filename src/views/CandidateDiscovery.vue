@@ -1,5 +1,14 @@
 <template>
-  <div class="container mt-5 mb-5">
+  <div>
+    <app-navbar
+      brand-label="XYZ Hiring"
+      :links="navLinks"
+      :user-name="'Recruiter'"
+      profile-route="/dashboard"
+      @logout="handleLogout"
+    />
+
+    <div class="container mt-5 mb-5">
     <!-- Header -->
     <div class="text-center mb-4">
       <h3 class="fw-bold">Smart Candidate Discovery</h3>
@@ -68,21 +77,28 @@
       </div>
     </div>
 
-    <!-- Load More -->
-    <div class="text-center mt-4">
-      <button class="btn load-more-btn" @click="loadCandidates">Reload Candidates</button>
+      <!-- Load More -->
+      <div class="text-center mt-4">
+        <button class="btn load-more-btn" @click="loadCandidates">Reload Candidates</button>
+      </div>
     </div>
   </div>
 </template>
 
 <script>
 import { fetchCandidateProfiles } from '@/services/api'
+import AppNavbar from '@/components/layout/AppNavbar.vue'
 
 export default {
   name: "SmartDiscovery",
+  components: { AppNavbar },
   props: ["jobTitle"],
   data() {
     return {
+      navLinks: [
+        { label: 'Discovery', to: `/candidates/${this.jobTitle || ''}`, active: true },
+        { label: 'Dashboard', to: '/dashboard' }
+      ],
       apiError: '',
       dashboard: {
         total: 0,
@@ -96,6 +112,10 @@ export default {
     this.loadCandidates()
   },
   methods: {
+    handleLogout() {
+      localStorage.removeItem('authToken')
+      this.$router.push('/')
+    },
     async loadCandidates() {
       this.apiError = ''
       this.candidates = []
