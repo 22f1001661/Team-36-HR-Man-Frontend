@@ -54,8 +54,9 @@
 
     <!-- Notification List -->
     <div class="notification-list">
-      <div 
-        v-for="notification in filteredNotifications" 
+      <div v-if="apiError" class="alert alert-warning" role="alert">{{ apiError }}</div>
+      <div
+        v-for="notification in filteredNotifications"
         :key="notification.id"
         class="notification-card"
         :class="{ unread: !notification.read }"
@@ -108,59 +109,19 @@
 </template>
 
 <script>
+import { fetchInterviewFeedback, fetchInterviews, fetchJobApplications } from '@/services/api'
+
 export default {
   name: 'NotificationCenter',
   data() {
     return {
       filter: 'all',
-      notifications: [
-        {
-          id: 1,
-          type: 'application',
-          category: 'Job Applications',
-          title: 'New Application for Senior Frontend Developer',
-          message: 'John Doe applied for the Senior Frontend Developer position on your careers site.',
-          time: '2 hours ago',
-          read: false
-        },
-        {
-          id: 2,
-          type: 'message',
-          category: 'Messages',
-          title: 'Message from Jane Smith regarding Interview',
-          message: 'Jane Smith sent you a message about her upcoming interview for the Marketing Manager role.',
-          time: '4 hours ago',
-          read: false
-        },
-        {
-          id: 3,
-          type: 'system',
-          category: 'System',
-          title: 'System Update: New Analytics Features Available',
-          message: 'Our platform has been updated with enhanced analytics dashboards. Explore new hiring insights now.',
-          time: 'Yesterday',
-          read: true
-        },
-        {
-          id: 4,
-          type: 'reminder',
-          category: 'Reminders',
-          title: 'Reminder: Interview with Alex Johnson Tomorrow',
-          message: "Don't forget your scheduled interview with Alex Johnson for the Product Designer role at 10:00 AM PST.",
-          time: 'Yesterday',
-          read: false
-        },
-        {
-          id: 5,
-          type: 'application',
-          category: 'Job Applications',
-          title: 'Application Status Change: Sarah Lee',
-          message: 'Your application status has been updated.',
-          time: '2 days ago',
-          read: true
-        }
-      ]
+      notifications: [],
+      apiError: ''
     }
+  },
+  created() {
+    this.loadNotifications()
   },
   computed: {
     filteredNotifications() {
@@ -191,6 +152,51 @@ export default {
         reminder: 'bi bi-bell'
       }
       return icons[type] || 'bi bi-bell'
+    },
+    async loadNotifications() {
+      this.apiError = ''
+      try {
+        const [applications, interviews, feedback] = await Promise.all([
+          fetchJobApplications({ page_size: 50 }),
+          fetchInterviews({ page_size: 50 }),
+          fetchInterviewFeedback({ page_size: 50 })
+        ])
+
+        const appNotices = (applications?.results || []).map((app) => ({
+          id: `app-${app.id}`,
+          type: 'application',
+          category: 'Job Applications',
+          title: `Application ${app.status || 'update'}`,
+          message: `${app.candidate_profile?.user?.username || 'Candidate'} for ${app.job?.title || 'a role'} now ${app.status || 'updated'}.`,
+          time: app.created_at || new Date().toISOString(),
+          read: false
+        }))
+
+        const interviewNotices = (interviews?.results || []).map((item) => ({
+          id: `int-${item.id}`,
+          type: 'reminder',
+          category: 'Reminders',
+          title: `Interview for ${item.application?.job?.title || 'role'}`,
+          message: `Interview scheduled with ${item.application?.candidate?.user?.username || 'candidate'} at ${item.scheduled_start || 'TBD'}.`,
+          time: item.scheduled_start || new Date().toISOString(),
+          read: false
+        }))
+
+        const feedbackNotices = (feedback?.results || []).map((fb) => ({
+          id: `fb-${fb.id}`,
+          type: 'message',
+          category: 'Messages',
+          title: 'New interview feedback submitted',
+          message: `${fb.panelist?.user?.username || 'Panelist'} left feedback for ${fb.interview?.application?.candidate?.user?.username || 'candidate'}.`,
+          time: fb.created_at || new Date().toISOString(),
+          read: true
+        }))
+
+        this.notifications = [...appNotices, ...interviewNotices, ...feedbackNotices]
+      } catch (error) {
+        console.error('Unable to load notifications', error)
+        this.apiError = 'Unable to pull live notifications. Please verify backend connectivity.'
+      }
     },
     markAsRead(id) {
       const notification = this.notifications.find(n => n.id === id)

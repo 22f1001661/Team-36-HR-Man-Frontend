@@ -146,6 +146,7 @@
 <script setup>
 import { reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { createCandidateProfile } from '@/services/api';
 
 // ----- Reactive Form -----
 const form = reactive({
@@ -177,8 +178,12 @@ const roles = [
 const statuses = ['level1', 'level2', 'level3'];
 
 // ----- Validation -----
+function resetErrors() {
+  Object.keys(errors).forEach((key) => delete errors[key]);
+}
+
 function validate() {
-  errors.value = {};
+  resetErrors();
 
   if (!form.firstName.trim()) errors.firstName = 'First name is required';
   if (!form.lastName.trim()) errors.lastName = 'Last name is required';
@@ -218,11 +223,29 @@ async function submitForm() {
   isSubmitting.value = true;
 
   try {
-    await new Promise(resolve => setTimeout(resolve, 1200)); // simulate API
-    console.log('User created:', { ...form });
-    alert(`User "${form.firstName} ${form.lastName}" created successfully!`);
+    const payload = {
+      headline: `${form.role} account`
+        .replace(/\s+/g, ' ')
+        .trim(),
+      location: 'Company HQ',
+      years_experience: null,
+      extras: {
+        first_name: form.firstName,
+        last_name: form.lastName,
+        email: form.email,
+        phone: form.phone,
+        requested_role: form.role,
+        status: form.status,
+        account_type: 'system_access',
+      }
+    };
+
+    await createCandidateProfile(payload);
+
+    alert(`User "${form.firstName} ${form.lastName}" provisioned successfully! Access request recorded.`);
     router.push({ name: 'AdminDashboard' });
   } catch (e) {
+    console.error('Provisioning failed', e);
     alert('Failed to create user. Please try again.');
   } finally {
     isSubmitting.value = false;

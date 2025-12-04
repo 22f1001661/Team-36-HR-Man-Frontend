@@ -1,51 +1,24 @@
 <template>
   <div class="admin-page">
-    <!-- Header/Navbar -->
-    <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom">
-      <div class="container-fluid px-4">
-        <span class="navbar-brand fw-bold">XYZ Hiring - Admin Portal</span>
-        
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-          <span class="navbar-toggler-icon"></span>
-        </button>
-        
-        <div class="collapse navbar-collapse" id="navbarNav">
-          <ul class="navbar-nav ms-auto">
-            <li class="nav-item">
-              <a class="nav-link active" href="#">Dashboard</a>
-            </li>
-            <li class="nav-item">
-              <router-link class="nav-link" to="/admin_dashboard/system_access">System Access</router-link>
-            </li>
-            <li class="nav-item">
-              <a class="nav-link" href="#">Hardware Management</a>
-            </li>
-            <li class="nav-item dropdown">
-              <a class="nav-link dropdown-toggle" href="#" id="adminDropdown" role="button" 
-                 data-bs-toggle="dropdown" aria-expanded="false">
-                Admin
-              </a>
-              <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="adminDropdown">
-                <li><a class="dropdown-item" href="#">Settings</a></li>
-                <li><hr class="dropdown-divider"></li>
-                <li><a class="dropdown-item" href="#" @click="handleLogout">Logout</a></li>
-              </ul>
-            </li>
-          </ul>
-        </div>
-      </div>
-    </nav>
+    <app-navbar
+      brand-label="XYZ Hiring - Admin Portal"
+      :links="navLinks"
+      :user-name="userName"
+      profile-route="/admin_dashboard"
+      settings-route="/admin_dashboard/system_access"
+      @logout="handleLogout"
+    />
 
-    <!-- Main Content -->
     <div class="container mt-4 mb-5">
-      <!-- Header -->
       <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
           <h3 class="fw-bold">IT Administrator Dashboard</h3>
           <p class="text-muted mb-0">Manage new hire provisioning and system access</p>
         </div>
-        <small class="text-muted">⏱ Last updated: Just now</small>
+        <small class="text-muted">⏱ Last updated: {{ lastUpdated }}</small>
       </div>
+
+      <div v-if="apiError" class="alert alert-warning" role="alert">{{ apiError }}</div>
 
       <!-- Dashboard Overview Cards -->
       <div class="row text-center mb-5">
@@ -96,9 +69,9 @@
           <p class="text-muted mb-3">
             You will be notified when a new candidate is hired. Provision their accounts and grant system access.
           </p>
-          
+
           <div v-if="newHireNotifications.length === 0" class="text-center py-4">
-            <p class="text-muted">No pending new hire notifications</p>
+            <p class="text-muted mb-0">No pending new hire notifications</p>
           </div>
 
           <div v-else class="table-responsive">
@@ -122,7 +95,7 @@
                   <td>{{ hire.startDate }}</td>
                   <td>{{ hire.notificationDate }}</td>
                   <td>
-                    <span 
+                    <span
                       class="badge px-3 py-2"
                       :class="{
                         'bg-warning text-dark': hire.status === 'Pending',
@@ -134,14 +107,14 @@
                     </span>
                   </td>
                   <td>
-                    <button 
+                    <button
                       v-if="hire.status === 'Pending'"
                       class="btn btn-sm btn-dark me-2"
                       @click="provisionAccount(hire)"
                     >
                       Provision
                     </button>
-                    <button 
+                    <button
                       class="btn btn-sm btn-outline-secondary"
                       @click="viewDetails(hire)"
                     >
@@ -162,54 +135,15 @@
         </div>
         <div class="card-body">
           <div class="row">
-            <div class="col-md-6 mb-3">
+            <div class="col-md-6 mb-3" v-for="task in provisioningTasks" :key="task.title">
               <div class="provision-task-card p-3 border rounded">
                 <div class="d-flex justify-content-between align-items-start mb-2">
-                  <h6 class="fw-semibold">Create User Accounts</h6>
-                  <span class="badge bg-secondary">{{ pendingAccounts }}</span>
+                  <h6 class="fw-semibold">{{ task.title }}</h6>
+                  <span class="badge bg-secondary">{{ task.count }}</span>
                 </div>
-                <p class="text-muted small mb-2">Set up email, credentials, and basic access for new hires</p>
-                <button class="btn btn-sm btn-outline-dark" @click="manageAccounts">
-                  Manage Accounts
-                </button>
-              </div>
-            </div>
-
-            <div class="col-md-6 mb-3">
-              <div class="provision-task-card p-3 border rounded">
-                <div class="d-flex justify-content-between align-items-start mb-2">
-                  <h6 class="fw-semibold">Grant System Access</h6>
-                  <span class="badge bg-secondary">{{ pendingAccessGrants }}</span>
-                </div>
-                <p class="text-muted small mb-2">Assign role-based permissions and application access</p>
-                <button class="btn btn-sm btn-outline-dark" @click="manageAccess">
-                  Manage Access
-                </button>
-              </div>
-            </div>
-
-            <div class="col-md-6 mb-3">
-              <div class="provision-task-card p-3 border rounded">
-                <div class="d-flex justify-content-between align-items-start mb-2">
-                  <h6 class="fw-semibold">Hardware Assignment</h6>
-                  <span class="badge bg-secondary">{{ pendingHardware }}</span>
-                </div>
-                <p class="text-muted small mb-2">Allocate laptops, monitors, and other equipment</p>
-                <button class="btn btn-sm btn-outline-dark" @click="manageHardware">
-                  Manage Hardware
-                </button>
-              </div>
-            </div>
-
-            <div class="col-md-6 mb-3">
-              <div class="provision-task-card p-3 border rounded">
-                <div class="d-flex justify-content-between align-items-start mb-2">
-                  <h6 class="fw-semibold">Security Setup</h6>
-                  <span class="badge bg-secondary">{{ pendingSecurity }}</span>
-                </div>
-                <p class="text-muted small mb-2">Configure VPN, 2FA, and security protocols</p>
-                <button class="btn btn-sm btn-outline-dark" @click="manageSecurity">
-                  Manage Security
+                <p class="text-muted small mb-2">{{ task.description }}</p>
+                <button class="btn btn-sm btn-outline-dark" @click="task.action">
+                  {{ task.cta }}
                 </button>
               </div>
             </div>
@@ -243,150 +177,172 @@
 </template>
 
 <script>
+import AppNavbar from '@/components/layout/AppNavbar.vue'
+import { fetchCandidateProfiles, fetchJobApplications, fetchJobs, updateJobApplication } from '@/services/api'
+
 export default {
-  name: "AdminDashboard",
+  name: 'AdminDashboard',
+  components: { AppNavbar },
   data() {
     return {
-      // Dashboard stats
-      pendingProvisions: 5,
-      activeEmployees: 247,
-      newHiresThisMonth: 8,
-      hardwareAssigned: 235,
-      hardwareAvailable: 12,
-      accessRequests: 3,
-      
-      // Task counts
-      pendingAccounts: 5,
-      pendingAccessGrants: 4,
-      pendingHardware: 3,
-      pendingSecurity: 5,
-
-      // New hire notifications (placeholder data)
-      newHireNotifications: [
-        {
-          name: "Sarah Johnson",
-          position: "Senior Software Engineer",
-          department: "Engineering",
-          startDate: "2024-11-15",
-          notificationDate: "2024-11-04",
-          status: "Pending"
-        },
-        {
-          name: "Michael Chen",
-          position: "Product Manager",
-          department: "Product",
-          startDate: "2024-11-18",
-          notificationDate: "2024-11-03",
-          status: "Pending"
-        },
-        {
-          name: "Emily Rodriguez",
-          position: "UX Designer",
-          department: "Design",
-          startDate: "2024-11-12",
-          notificationDate: "2024-11-02",
-          status: "In Progress"
-        },
-        {
-          name: "David Kim",
-          position: "Data Scientist",
-          department: "Analytics",
-          startDate: "2024-11-20",
-          notificationDate: "2024-11-01",
-          status: "Pending"
-        },
-        {
-          name: "Jessica Martinez",
-          position: "Marketing Specialist",
-          department: "Marketing",
-          startDate: "2024-11-10",
-          notificationDate: "2024-10-30",
-          status: "Provisioned"
-        }
+      apiError: '',
+      userName: 'Admin',
+      lastUpdated: 'Just now',
+      navLinks: [
+        { label: 'Dashboard', to: '/admin_dashboard', active: true },
+        { label: 'System Access', to: '/admin_dashboard/system_access' },
+        { label: 'Hardware', to: '/admin_dashboard' }
       ],
-
-      // Recent activity log
-      recentActivity: [
+      pendingProvisions: 0,
+      activeEmployees: 0,
+      newHiresThisMonth: 0,
+      hardwareAssigned: 0,
+      hardwareAvailable: 0,
+      accessRequests: 0,
+      pendingAccounts: 0,
+      pendingAccessGrants: 0,
+      pendingHardware: 0,
+      pendingSecurity: 0,
+      newHireNotifications: [],
+      recentActivity: []
+    }
+  },
+  computed: {
+    provisioningTasks() {
+      return [
         {
-          action: "Account Provisioned",
-          description: "Created user account for Jessica Martinez (Marketing)",
-          timestamp: "2 hours ago"
+          title: 'Create User Accounts',
+          count: this.pendingAccounts,
+          description: 'Set up email, credentials, and basic access for new hires',
+          action: this.manageAccounts,
+          cta: 'Manage Accounts'
         },
         {
-          action: "Hardware Assigned",
-          description: "MacBook Pro assigned to John Smith (Engineering)",
-          timestamp: "5 hours ago"
+          title: 'Grant System Access',
+          count: this.pendingAccessGrants,
+          description: 'Assign role-based permissions and application access',
+          action: this.manageAccess,
+          cta: 'Manage Access'
         },
         {
-          action: "Access Granted",
-          description: "System access granted to Lisa Wang (Sales)",
-          timestamp: "1 day ago"
+          title: 'Hardware Assignment',
+          count: this.pendingHardware,
+          description: 'Allocate laptops, monitors, and other equipment',
+          action: this.manageHardware,
+          cta: 'Manage Hardware'
         },
         {
-          action: "Security Setup Complete",
-          description: "VPN and 2FA configured for Tom Anderson (Finance)",
-          timestamp: "1 day ago"
-        },
-        {
-          action: "New Hire Notification",
-          description: "Received notification for Sarah Johnson (Engineering)",
-          timestamp: "2 days ago"
+          title: 'Security Setup',
+          count: this.pendingSecurity,
+          description: 'Configure VPN, 2FA, and security protocols',
+          action: this.manageSecurity,
+          cta: 'Manage Security'
         }
       ]
-    };
+    }
+  },
+  created() {
+    this.loadDashboard()
   },
   methods: {
-    provisionAccount(hire) {
-      console.log("Provisioning account for:", hire.name);
-      alert(`Starting provisioning process for ${hire.name}\n\nThis will:\n- Create user account\n- Grant system access\n- Assign hardware\n- Configure security settings`);
-      
-      // Update status (placeholder)
-      hire.status = "In Progress";
+    async loadDashboard() {
+      this.apiError = ''
+      try {
+        const [profiles, jobs, applications] = await Promise.all([
+          fetchCandidateProfiles({ page_size: 50 }),
+          fetchJobs({ page_size: 50 }),
+          fetchJobApplications({ page_size: 100 })
+        ])
+
+        const candidateResults = profiles?.results || []
+        const jobResults = jobs?.results || []
+        const applicationResults = applications?.results || []
+
+        const hiredApplications = applicationResults.filter((app) =>
+          (app.status || '').toLowerCase().includes('hire')
+        )
+
+        const pendingApplications = applicationResults.filter((app) =>
+          ['pending', 'in_review', 'review'].includes((app.status || '').toLowerCase())
+        )
+
+        this.pendingProvisions = hiredApplications.length
+        this.activeEmployees = profiles?.count || candidateResults.length
+        this.accessRequests = pendingApplications.length
+        this.newHiresThisMonth = hiredApplications.length
+
+        const issuedDevices = candidateResults.reduce((total, profile) => {
+          return total + (profile.extras?.devices_issued || 0)
+        }, 0)
+
+        this.hardwareAssigned = issuedDevices || candidateResults.length
+        this.hardwareAvailable = Math.max(0, (profiles?.count || candidateResults.length) * 2 - this.hardwareAssigned)
+
+        this.pendingAccounts = hiredApplications.length
+        this.pendingAccessGrants = pendingApplications.length
+        this.pendingHardware = Math.max(0, hiredApplications.length - issuedDevices)
+        this.pendingSecurity = pendingApplications.length
+
+        this.newHireNotifications = hiredApplications.map((hire) => {
+          const job = jobResults.find((jobItem) => jobItem.id === hire.job) || {}
+          return {
+            id: hire.id,
+            name: hire.candidate_profile?.user?.username || hire.extras?.candidate_name || 'New hire',
+            position: job.title || 'Position assigned',
+            department: job.department || hire.extras?.department || 'General',
+            startDate: hire.extras?.start_date || 'TBD',
+            notificationDate: hire.extras?.created_at || new Date().toLocaleDateString(),
+            status: hire.status || 'Pending'
+          }
+        })
+
+        this.recentActivity = applicationResults.slice(0, 5).map((app) => ({
+          action: app.status || 'Application update',
+          description: `${app.candidate_profile?.user?.username || 'Candidate'} for ${jobResults.find((j) => j.id === app.job)?.title || 'a role'}`,
+          timestamp: app.extras?.updated_at || 'Just now'
+        }))
+
+        this.lastUpdated = new Date().toLocaleString()
+      } catch (error) {
+        console.error('Admin dashboard load failed', error)
+        this.apiError = 'Unable to refresh admin data. Please ensure the backend is reachable.'
+      }
     },
-    
-    viewDetails(hire) {
-      console.log("Viewing details for:", hire);
-      alert(`Employee Details:\n\nName: ${hire.name}\nPosition: ${hire.position}\nDepartment: ${hire.department}\nStart Date: ${hire.startDate}\nStatus: ${hire.status}`);
-    },
-    
-    manageAccounts() {
-      alert("Opening Account Management Interface...\n\n[Placeholder: This would open the account creation workflow]");
-    },
-    
-    manageAccess() {
-      alert("Opening Access Management Interface...\n\n[Placeholder: This would open the role-based access control panel]");
-    },
-    
-    manageHardware() {
-      alert("Opening Hardware Management Interface...\n\n[Placeholder: This would open the hardware inventory and assignment system]");
-    },
-    
-    manageSecurity() {
-      alert("Opening Security Setup Interface...\n\n[Placeholder: This would open the security configuration panel]");
-    },
-    
     handleLogout() {
-      console.log("Admin logout");
-      alert("Logging out...");
-      this.$router.push("/");
+      localStorage.removeItem('authToken')
+      this.$router.push('/')
+    },
+    provisionAccount(hire) {
+      updateJobApplication(hire.id, { status: 'Provisioned', extras: { provisioned_by: this.userName } })
+        .then(() => this.loadDashboard())
+        .catch((error) => {
+          console.error('Provisioning failed', error)
+          alert('Unable to update provisioning status. Please retry when the API is available.')
+        })
+    },
+    viewDetails(hire) {
+      alert(`Employee Details:\n\nName: ${hire.name}\nPosition: ${hire.position}\nDepartment: ${hire.department}\nStart Date: ${hire.startDate}\nStatus: ${hire.status}`)
+    },
+    manageAccounts() {
+      this.$router.push('/admin_dashboard/system_access')
+    },
+    manageAccess() {
+      this.$router.push('/admin_dashboard/system_access')
+    },
+    manageHardware() {
+      alert('Opening hardware inventory...')
+    },
+    manageSecurity() {
+      alert('Opening security configuration...')
     }
   }
-};
+}
 </script>
 
 <style scoped>
 .admin-page {
   min-height: 100vh;
   background-color: #f8f9fa;
-}
-
-.navbar {
-  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-}
-
-.navbar-brand {
-  font-weight: 600;
-  color: #333;
 }
 
 .card {
@@ -476,7 +432,7 @@ small {
   .card-body {
     padding: 1rem;
   }
-  
+
   h2 {
     font-size: 2rem;
   }
