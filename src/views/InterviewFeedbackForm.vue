@@ -23,8 +23,6 @@
                 {{ currentUserName }}
               </a>
               <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="panelDropdown">
-                <li><a class="dropdown-item" href="#">Profile</a></li>
-                <li><hr class="dropdown-divider"></li>
                 <li><a class="dropdown-item" href="#" @click="handleLogout">Logout</a></li>
               </ul>
             </li>
@@ -35,12 +33,17 @@
 
     <!-- Main Content -->
     <div class="container mt-4 mb-5" style="max-width: 900px;">
-      <!-- Header -->
-      <div class="mb-4">
-        <h3 class="fw-bold">Interview Evaluation Form</h3>
-        <p class="text-muted">
-          Please provide your structured feedback for the candidate. All evaluations are traceable and will be available for future reference.
-        </p>
+      <!-- Header with Go Back Button -->
+      <div class="mb-4 d-flex align-items-center justify-content-between">
+        <div>
+          <h3 class="fw-bold">Interview Evaluation Form</h3>
+          <p class="text-muted">
+            Please provide your structured feedback for the candidate. All evaluations are traceable and will be available for future reference.
+          </p>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary" @click="cancelForm" style="height: fit-content;">
+          ← Go Back
+        </button>
       </div>
 
       <!-- Candidate Information Card -->
@@ -419,14 +422,16 @@
 </template>
 
 <script>
-import { fetchInterview, fetchMyProfile, submitInterviewFeedback } from '@/services/api'
+import { fetchInterview, fetchMyProfile, submitInterviewFeedback, fetchInterviewFeedback, updateInterviewFeedback } from '@/services/api'
 
 export default {
   name: "InterviewFeedbackForm",
   data() {
     return {
-      interviewId: this.$route.query.interviewId,
+      interviewId: this.$route.params.interviewId || this.$route.query.interviewId,
       currentUserName: 'Panel Member',
+      existingFeedbackId: null,  // Track if we're editing existing feedback
+      referrerPath: this.$route.query.from || '/interviewer_dashboard',  // Track where user came from
       candidateInfo: {
         name: "Loading candidate...",
         position: "",
@@ -460,40 +465,49 @@ export default {
     }
   },
   created() {
+    // Watch for route changes
+    this.$watch(() => this.$route.params.interviewId, (newVal) => {
+      this.interviewId = newVal || this.$route.query.interviewId;
+      if (this.interviewId) {
+        this.loadInterview();
+      }
+    });
+
     if (this.interviewId) {
-      this.loadInterview()
+      this.loadInterview();
     }
-    this.loadProfile()
+    this.loadProfile();
   },
   methods: {
     formatUserName(user = {}) {
-      if (!user) return ''
-      const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ').trim()
-      if (fullName) return fullName
-      if (user.username) return user.username
-      if (user.email) return user.email.split('@')[0]
-      return ''
+      if (!user) return '';
+      const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ').trim();
+      if (fullName) return fullName;
+      if (user.username) return user.username;
+      if (user.email) return user.email.split('@')[0];
+      return '';
     },
 
     async loadProfile() {
       try {
-        const profile = await fetchMyProfile()
-        const userName = this.formatUserName(profile.user) || 'Panel Member'
-        this.currentUserName = userName
+        const profile = await fetchMyProfile();
+        const userName = this.formatUserName(profile.user) || 'Panel Member';
+        this.currentUserName = userName;
       } catch (error) {
-        console.error('Unable to load profile', error)
-        this.currentUserName = 'Panel Member'
+        console.error('Unable to load profile', error);
+        this.currentUserName = 'Panel Member';
       }
     },
 
     async loadInterview() {
       try {
-        const interview = await fetchInterview(this.interviewId)
-        const application = interview.application || {}
-        const candidate = application.candidate || {}
-        const job = application.job || {}
+        console.log('Loading interview:', this.interviewId);
+        const interview = await fetchInterview(this.interviewId);
+        const application = interview.application || {};
+        const candidate = application.candidate || {};
+        const job = application.job || {};
 
-        const candidateName = this.formatUserName(candidate.user) || 'Candidate'
+        const candidateName = this.formatUserName(candidate.user) || 'Candidate';
 
         this.candidateInfo = {
           name: candidateName,
@@ -502,15 +516,60 @@ export default {
             ? new Date(interview.scheduled_start).toLocaleString()
             : 'Date not provided',
           interviewType: interview.status || 'INTERVIEW'
-        }
+        };
+        
+        console.log('Loaded interview info:', this.candidateInfo);
+        
+        // Try to load existing feedback for this interview
+        await this.loadExistingFeedback();
       } catch (error) {
-        console.error('Unable to load interview details', error)
+        console.error('Unable to load interview details', error);
         this.candidateInfo = {
           name: 'Candidate',
           position: 'Role not provided',
           interviewDate: 'Date not provided',
           interviewType: 'INTERVIEW'
+        };
+      }
+    },
+
+    async loadExistingFeedback() {
+      try {
+        console.log('Attempting to load existing feedback for interview:', this.interviewId);
+        const feedbackResponse = await fetchInterviewFeedback({});
+        const allFeedback = feedbackResponse.results || feedbackResponse;
+        const existingFeedback = allFeedback.find(fb => fb.interview?.id === parseInt(this.interviewId));
+        
+        if (existingFeedback) {
+          console.log('Found existing feedback:', existingFeedback);
+          // Store the feedback ID so we can update it instead of creating new
+          this.existingFeedbackId = existingFeedback.id;
+          
+          // Populate form with existing data
+          this.feedback.technicalCompetency = existingFeedback.technical_competency || null;
+          this.feedback.problemSolving = existingFeedback.problem_solving || null;
+          this.feedback.communication = existingFeedback.communication || existingFeedback.extras?.communication || null;
+          this.feedback.teamwork = existingFeedback.teamwork || existingFeedback.extras?.teamwork || null;
+          this.feedback.culturalFit = existingFeedback.cultural_fit || existingFeedback.extras?.culturalFit || null;
+          this.feedback.overallRating = existingFeedback.overall_score || null;
+          this.feedback.technicalComments = existingFeedback.technical_comments || '';
+          this.feedback.softSkillsComments = existingFeedback.soft_skills_comments || '';
+          this.feedback.strengths = existingFeedback.strengths || '';
+          this.feedback.improvements = existingFeedback.improvements || '';
+          this.feedback.additionalComments = existingFeedback.additional_comments || '';
+          this.feedback.recommendation = existingFeedback.recommendation || existingFeedback.extras?.recommendation || '';
+          this.feedback.justification = existingFeedback.justification || '';
+          
+          console.log('Form populated with existing feedback:', this.feedback);
+          console.log('Feedback ID stored:', this.existingFeedbackId);
+        } else {
+          console.log('No existing feedback found for this interview');
+          this.existingFeedbackId = null;
         }
+      } catch (error) {
+        console.warn('Could not load existing feedback:', error);
+        // This is not fatal - user can still submit new feedback
+        this.existingFeedbackId = null;
       }
     },
 
@@ -537,7 +596,7 @@ export default {
 
         const recommendHire = this.isPositiveRecommendation(this.feedback.recommendation)
 
-        await submitInterviewFeedback({
+        const feedbackPayload = {
           interview_id: Number(this.interviewId),
           overall_score: Number(this.feedback.overallRating),
           comments: [
@@ -548,6 +607,18 @@ export default {
             `Additional: ${this.feedback.additionalComments}`
           ].join('\n'),
           recommend_hire: recommendHire,
+          technical_competency: Number(this.feedback.technicalCompetency),
+          problem_solving: Number(this.feedback.problemSolving),
+          communication: Number(this.feedback.communication),
+          teamwork: Number(this.feedback.teamwork),
+          cultural_fit: Number(this.feedback.culturalFit),
+          technical_comments: this.feedback.technicalComments,
+          soft_skills_comments: this.feedback.softSkillsComments,
+          strengths: this.feedback.strengths,
+          improvements: this.feedback.improvements,
+          additional_comments: this.feedback.additionalComments,
+          recommendation: this.feedback.recommendation,
+          justification: this.feedback.justification,
           extras: {
             communication: this.feedback.communication,
             teamwork: this.feedback.teamwork,
@@ -556,17 +627,26 @@ export default {
             recommendation: this.feedback.recommendation,
             avgRating
           }
-        })
+        }
+
+        // If we're editing existing feedback, use PUT; otherwise use POST
+        if (this.existingFeedbackId) {
+          console.log('Updating existing feedback:', this.existingFeedbackId);
+          await updateInterviewFeedback(this.existingFeedbackId, feedbackPayload);
+        } else {
+          console.log('Creating new feedback');
+          await submitInterviewFeedback(feedbackPayload);
+        }
 
         alert(
-          `✅ Feedback Submitted Successfully!\n\n` +
+          `✅ Feedback ${this.existingFeedbackId ? 'Updated' : 'Submitted'} Successfully!\n\n` +
           `Candidate: ${this.candidateInfo.name}\n` +
           `Average Rating: ${avgRating.toFixed(1)}/5\n` +
           `Recommendation: ${this.feedback.recommendation}\n\n` +
           `Your evaluation has been recorded and will be available for future reference.`
         );
 
-        this.$router.push("/");
+        this.$router.push(this.referrerPath);
       } catch (error) {
         console.error('Feedback submission failed', error)
         alert(`❌ Unable to submit feedback. ${error.message}`)
@@ -580,7 +660,7 @@ export default {
 
     cancelForm() {
       if (confirm("Are you sure you want to cancel? Any unsaved changes will be lost.")) {
-        this.$router.push("/");
+        this.$router.push(this.referrerPath);
       }
     },
 

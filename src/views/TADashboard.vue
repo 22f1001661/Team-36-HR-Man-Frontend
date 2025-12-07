@@ -1,10 +1,19 @@
 <template>
-  <div class="container mt-4 dashboard-root">
-    <!-- Header -->
-    <div class="d-flex justify-content-between align-items-center mb-4 sticky-header">
-      <h3 class="fw-bold">Dashboard Overview</h3>
-      <small class="text-muted">⏱ Last updated: {{ lastUpdatedText }}</small>
-    </div>
+  <div class="dashboard-root">
+    <app-navbar
+      brand-label="XYZ Hiring - TA Dashboard"
+      :links="navLinks"
+      :user-name="userName"
+      profile-route="/ta_dashboard"
+      @logout="handleLogout"
+    />
+    
+    <div class="container mt-4">
+      <!-- Header -->
+      <div class="d-flex justify-content-between align-items-center mb-4 sticky-header">
+        <h3 class="fw-bold">Dashboard Overview</h3>
+        <small class="text-muted">⏱ Last updated: {{ lastUpdatedText }}</small>
+      </div>
 
     <div v-if="apiError" class="alert alert-warning" role="alert">{{ apiError }}</div>
 
@@ -59,7 +68,7 @@
             <div>
               <h5 class="fw-bold mb-1">Applications Received</h5>
               <h2 class="stat-number">{{ applicationsReceived }}</h2>
-              <p class="text-muted mb-1">total fetched</p>
+              <p class="text-muted mb-1">total submissions (server-side count)</p>
               <small :class="applicationsChangeClass">{{ applicationsChangeText }}</small>
             </div>
             <div class="icon-circle" title="Applications">
@@ -102,7 +111,14 @@
         
       </div>
       <div>
-        <button class="btn btn-outline-primary btn-sm me-2" @click="refreshCharts">Refresh Analytics</button>
+        <button
+          class="btn btn-outline-primary btn-sm me-2"
+          :disabled="isRefreshing"
+          @click="reloadDashboard"
+        >
+          <span v-if="isRefreshing" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+          {{ isRefreshing ? 'Refreshing…' : 'Refresh Analytics' }}
+        </button>
         <button class="btn btn-outline-secondary btn-sm" @click="downloadSummary">Download Summary</button>
       </div>
     </div>
@@ -193,7 +209,7 @@
         <tbody>
           <tr
             v-for="(job, index) in displayedJobs"
-            :key="index"
+            :key="job.id || index + 1"
             :class="{ 'table-row-hover': true }"
           >
             <td class="fw-semibold">
@@ -225,20 +241,30 @@
         </tbody>
       </table>
     </div>
+    </div>
   </div>
 </template>
 
 
 <script>
 import { Chart, registerables } from "chart.js";
-import { fetchCandidateProfiles, fetchInterviews, fetchJobApplications, fetchJobs } from '@/services/api'
+import { fetchCandidateProfiles, fetchInterviews, fetchJobApplications, fetchJobs } from '@/services/api';
+import AppNavbar from '@/components/layout/AppNavbar.vue';
 
 Chart.register(...registerables);
 
 export default {
   name: "TADashboard",
+  components: {
+    AppNavbar
+  },
   data() {
     return {
+      userName: localStorage.getItem('userName') || 'TA User',
+      navLinks: [
+        { to: '/ta_dashboard', label: 'Dashboard', active: true },
+        { to: '/post_job', label: 'Post Job' }
+      ],
       jobs: [],
       jobApplications: [],
       interviews: [],
@@ -249,6 +275,7 @@ export default {
       selectedDepartment: "All",
       selectedStatus: "All",
       sortOption: "Applicants (High → Low)",
+      isRefreshing: false,
       applicationsChartInstance: null,
       activeCandidatesChartInstance: null,
       jobOpeningsChartInstance: null,
@@ -258,22 +285,23 @@ export default {
       activeCandidatesTrend: { labels: [], data: [] },
       interviewsTrend: { labels: [], data: [] },
       apiError: ''
+      , jobsCount: 0,
+      jobApplicationsCount: 0,
+      uniqueCandidateCount: 0,
     };
   },
   computed: {
     totalJobOpenings() {
-      return this.jobs.length;
+      // Prefer server-provided total count when available
+      return this.jobsCount || this.jobs.length;
     },
     activeCandidates() {
-      const ids = new Set(
-        this.jobApplications
-          .map((app) => app.candidate_profile || app.candidate_profile_id || app.candidate)
-          .filter(Boolean)
-      );
-      return this.candidateProfiles.length || ids.size;
+      // Prefer unique candidate count computed from all fetched job applications
+      return this.uniqueCandidateCount || this.candidateProfiles.length || 0;
     },
     applicationsReceived() {
-      return this.jobApplications.length;
+      // Prefer server-provided total count when available (works even with pagination)
+      return this.jobApplicationsCount || this.totalApplicants;
     },
     interviewsScheduled() {
       return this.interviews.length;
@@ -290,11 +318,13 @@ export default {
       return this.applicationsChangeText.startsWith('-') ? 'text-danger' : 'text-success';
     },
     jobsWithApplicants() {
-      return this.jobs.map((job) => {
+      const result = this.jobs.map((job) => {
         const department = job.department || job.extras?.department || 'General';
+        // Count applications for this job by matching job IDs
         const applicants = this.jobApplications.filter((app) => {
-          const jobId = app.job?.id || app.job;
-          return jobId === job.id;
+          // app.job can be a number (ID) or an object with id property
+          const appJobId = typeof app.job === 'object' ? app.job?.id : app.job;
+          return Number(appJobId) === Number(job.id);
         }).length;
 
         return {
@@ -307,6 +337,20 @@ export default {
           date: job.created_at || job.posted_at || new Date().toISOString(),
         };
       });
+      
+      // Log summary of results
+      if (this.jobs.length > 0) {
+        console.log('=== jobsWithApplicants computed ===');
+        console.log(`Total jobs: ${this.jobs.length}`);
+        console.log(`Total applications in memory: ${this.jobApplications.length}`);
+        if (this.jobApplications.length > 0) {
+          console.log('First app object:', this.jobApplications[0]);
+          console.log('First app.job field:', this.jobApplications[0].job);
+        }
+        console.log('Results:', result.map(j => `${j.title}: ${j.applicants}`).join(', '));
+      }
+      
+      return result;
     },
     filteredJobs() {
       let jobs = [...this.jobsWithApplicants];
@@ -370,10 +414,31 @@ export default {
       return { labels, data };
     },
     buildApplicationsChart() {
-      const ctx = this.$refs.applicationsChart.getContext("2d");
+      const canvas = this.$refs.applicationsChart;
+      if (!canvas) {
+        console.warn('buildApplicationsChart: applicationsChart ref not found');
+        return;
+      }
+      const ctx = canvas?.getContext ? canvas.getContext('2d') : null;
+      if (!ctx) {
+        console.warn('buildApplicationsChart: 2D context not available');
+        return;
+      }
+      
+      // Don't build if we don't have data
       const { labels, data } = this.applicationsTrend;
-      if (this.applicationsChartInstance) this.applicationsChartInstance.destroy();
-      this.applicationsChartInstance = new Chart(ctx, {
+      if (!labels || labels.length === 0 || !data || data.length === 0) {
+        console.warn('buildApplicationsChart: No data available');
+        return;
+      }
+      
+      if (this.applicationsChartInstance) {
+        this.applicationsChartInstance.destroy();
+        this.applicationsChartInstance = null;
+      }
+      
+      try {
+        this.applicationsChartInstance = new Chart(ctx, {
         type: "bar",
         data: {
           labels,
@@ -397,13 +462,37 @@ export default {
             y: { display: false },
           },
         },
-      });
+        });
+      } catch (err) {
+        console.error('Failed to build applications chart:', err);
+      }
     },
     buildActiveCandidatesChart() {
-      const ctx = this.$refs.activeCandidatesChart.getContext("2d");
+      const canvas = this.$refs.activeCandidatesChart;
+      if (!canvas) {
+        console.warn('buildActiveCandidatesChart: activeCandidatesChart ref not found');
+        return;
+      }
+      const ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
+      if (!ctx) {
+        console.warn('buildActiveCandidatesChart: 2D context not available (canvas unmounted?)');
+        return;
+      }
       const { labels, data } = this.activeCandidatesTrend;
-      if (this.activeCandidatesChartInstance) this.activeCandidatesChartInstance.destroy();
-      this.activeCandidatesChartInstance = new Chart(ctx, {
+      
+      // Don't build if we don't have data
+      if (!labels || labels.length === 0 || !data || data.length === 0) {
+        console.warn('buildActiveCandidatesChart: No data available');
+        return;
+      }
+      
+      if (this.activeCandidatesChartInstance) {
+        this.activeCandidatesChartInstance.destroy();
+        this.activeCandidatesChartInstance = null;
+      }
+      
+      try {
+        this.activeCandidatesChartInstance = new Chart(ctx, {
         type: "line",
         data: {
           labels,
@@ -428,14 +517,36 @@ export default {
             y: { display: false },
           },
         },
-      });
+        });
+      } catch (err) {
+        console.error('Failed to build active candidates chart:', err);
+      }
     },
     buildJobOpeningsChart() {
-      const ctx = this.$refs.jobOpeningsChart.getContext("2d");
+      const canvas = this.$refs.jobOpeningsChart;
+      if (!canvas) {
+        console.warn('buildJobOpeningsChart: jobOpeningsChart ref not found');
+        return;
+      }
+      const ctx = canvas?.getContext ? canvas.getContext('2d') : null;
+      if (!ctx) {
+        console.warn('buildJobOpeningsChart: 2D context not available');
+        return;
+      }
       const { labels, data } = this.openingsTrend;
+      
+      // Don't build if we don't have data
+      if (!labels || labels.length === 0 || !data || data.length === 0) {
+        console.warn('buildJobOpeningsChart: No data available');
+        return;
+      }
 
-      if (this.jobOpeningsChartInstance) this.jobOpeningsChartInstance.destroy();
-      this.jobOpeningsChartInstance = new Chart(ctx, {
+      if (this.jobOpeningsChartInstance) {
+        this.jobOpeningsChartInstance.destroy();
+        this.jobOpeningsChartInstance = null;
+      }
+      try {
+        this.jobOpeningsChartInstance = new Chart(ctx, {
         type: "bar",
         data: {
           labels,
@@ -456,14 +567,36 @@ export default {
             y: { display: false },
           },
         },
-      });
+        });
+      } catch (err) {
+        console.error('Failed to build job openings chart:', err);
+      }
     },
     buildInterviewsChart() {
-      const ctx = this.$refs.interviewsChart.getContext("2d");
+      const canvas = this.$refs.interviewsChart;
+      if (!canvas) {
+        console.warn('buildInterviewsChart: interviewsChart ref not found');
+        return;
+      }
+      const ctx = canvas?.getContext ? canvas.getContext('2d') : null;
+      if (!ctx) {
+        console.warn('buildInterviewsChart: 2D context not available');
+        return;
+      }
       const { labels, data } = this.interviewsTrend;
+      
+      // Don't build if we don't have data
+      if (!labels || labels.length === 0 || !data || data.length === 0) {
+        console.warn('buildInterviewsChart: No data available');
+        return;
+      }
 
-      if (this.interviewsChartInstance) this.interviewsChartInstance.destroy();
-      this.interviewsChartInstance = new Chart(ctx, {
+      if (this.interviewsChartInstance) {
+        this.interviewsChartInstance.destroy();
+        this.interviewsChartInstance = null;
+      }
+      try {
+        this.interviewsChartInstance = new Chart(ctx, {
         type: "line",
         data: {
           labels,
@@ -487,7 +620,10 @@ export default {
             y: { display: false },
           },
         },
-      });
+        });
+      } catch (err) {
+        console.error('Failed to build interviews chart:', err);
+      }
     },
     refreshCharts() {
       this.$nextTick(() => {
@@ -504,34 +640,164 @@ Avg applicants/job: ${this.averageApplicants}`;
       console.log(summary);
       alert("📥 Summary exported to console! (Simulated)");
     },
+    _normalizeJobsResponse(resp) {
+      if (Array.isArray(resp)) {
+        return { items: resp, count: resp.length };
+      }
+      return {
+        items: resp?.results || [],
+        count: resp?.count ?? (resp?.results?.length || 0),
+      };
+    },
+    async _fetchAllJobs() {
+      const requestPageSize = 100;
+      let page = 1;
+      const all = [];
+      let items = [];
+
+      do {
+        try {
+          const resp = await fetchJobs({ page_size: requestPageSize, page });
+          const normalized = this._normalizeJobsResponse(resp);
+          items = normalized.items || [];
+          all.push(...items);
+          page += 1;
+          // If the API doesn't paginate (returns full list), break after first loop
+          if (!resp?.results && Array.isArray(resp)) {
+            break;
+          }
+        } catch (e) {
+          console.error('Error fetching jobs page', page, e);
+          break;
+        }
+      } while (items.length === requestPageSize);
+
+      return all;
+    },
+    async _fetchAllJobApplications() {
+      const requestPageSize = 100;  // Request size (server may return less)
+      let page = 1;
+      const all = [];
+      let items = [];
+      let actualPageSize = requestPageSize;  // Track actual returned size
+      
+      // Fetch all pages starting from page 1
+      do {
+        try {
+          console.log(`Fetching applications page ${page}...`);
+          const resp = await fetchJobApplications({ page_size: requestPageSize, page });
+          console.log(`Response page ${page}:`, resp);
+          items = resp?.results || [];
+          
+          // After first page, use actual returned size to determine when pagination ends
+          if (page === 1) {
+            actualPageSize = items.length;
+            console.log(`Server is returning ${actualPageSize} items per page`);
+          }
+          
+          all.push(...items);
+          console.log(`  Page ${page}: ${items.length} applications (total so far: ${all.length})`);
+          if (items.length > 0) {
+            console.log('  Sample item:', items[0]);
+          }
+          page += 1;
+        } catch (e) {
+          console.error('Error fetching job applications page', page, e);
+          break;
+        }
+      } while (items.length === actualPageSize);  // Continue while getting full pages
+      
+      console.log(`✓ Finished fetching all applications: Total ${all.length}`);
+      return all;
+    },
     async loadDashboard() {
       this.apiError = '';
+      this.isRefreshing = true;
       try {
-        const [jobs, applications, interviews, candidates] = await Promise.all([
-          fetchJobs({ page_size: 200 }),
-          fetchJobApplications({ page_size: 500 }),
-          fetchInterviews({ page_size: 200 }),
-          fetchCandidateProfiles({ page_size: 200 })
+        console.log('=== Starting loadDashboard ===');
+        const [jobsResp, applications, interviews, candidates] = await Promise.all([
+          fetchJobs({ page_size: 100 }),
+          fetchJobApplications({ page_size: 100 }),
+          fetchInterviews({ page_size: 100 }),
+          fetchCandidateProfiles({ page_size: 100 })
         ]);
 
-        this.jobs = jobs?.results || [];
-        this.jobApplications = applications?.results || [];
+        const normalizedJobs = this._normalizeJobsResponse(jobsResp);
+        this.jobs = normalizedJobs.items;
+        this.jobsCount = normalizedJobs.count;
+
+        // If the server reports more jobs than we received (pagination), fetch them all.
+        const totalJobsOnServer = normalizedJobs.count || 0;
+        const jobsInFirstPage = normalizedJobs.items?.length || 0;
+        if (totalJobsOnServer > jobsInFirstPage) {
+          this.jobs = await this._fetchAllJobs();
+        }
+
+        console.log('Jobs after fetch:', this.jobs.length, this.jobs.map(j => `${j.id}:${j.title}`));
+        console.log('JobsWithApplicants length (computed):', this.jobsWithApplicants.length);
+
+        // Defensive: if server reports jobs but none arrived, try once more and log.
+        if (this.jobs.length === 0 && this.jobsCount > 0) {
+          console.warn('Jobs count reported by API but results empty; refetching...');
+          this.jobs = await this._fetchAllJobs();
+        }
         this.interviews = interviews?.results || [];
         this.candidateProfiles = candidates?.results || [];
 
-        this.applicationsTrend = this.buildMonthlySeries(this.jobApplications, 'created_at');
+        console.log('Loaded data (first page):');
+        console.log(`  Jobs: ${this.jobs.length} (server count: ${this.jobsCount})`);
+        console.log(`  Job Applications (first page): ${applications?.results?.length} (server count: ${applications?.count})`);
+        console.log(`  Interviews: ${this.interviews.length}`);
+        console.log(`  Candidates: ${this.candidateProfiles.length}`);
+        
+        // Handle job applications - fetch all pages if needed
+        this.jobApplicationsCount = applications?.count ?? 0;
+        const totalAppsOnServer = applications?.count || 0;
+        const appsInFirstPage = applications?.results?.length || 0;
+        
+        console.log(`Server has ${totalAppsOnServer} total applications, we loaded ${appsInFirstPage} in first request`);
+        
+        if (totalAppsOnServer > appsInFirstPage) {
+          console.log('Need to fetch additional pages...');
+          // Fetch ALL pages starting fresh
+          this.jobApplications = await this._fetchAllJobApplications();
+          console.log(`After fetching all pages: ${this.jobApplications.length} total applications`);
+        } else {
+          // Use the first page results if no additional pages needed
+          this.jobApplications = applications?.results || [];
+        }
+        
+        // Now build all the trend data
+        this.applicationsTrend = this.buildMonthlySeries(this.jobApplications, 'applied_at');
         this.openingsTrend = this.buildMonthlySeries(this.jobs, 'created_at');
         this.activeCandidatesTrend = this.buildMonthlySeries(this.candidateProfiles, 'created_at');
         this.interviewsTrend = this.buildMonthlySeries(this.interviews, 'scheduled_start');
 
         this.lastUpdatedText = new Date().toLocaleString();
-        this.refreshCharts();
+        
+        // Only refresh charts after ALL data is loaded
+        this.$nextTick(() => {
+          this.refreshCharts();
+        });
+        
+        console.log('=== loadDashboard completed ===');
       } catch (error) {
         console.error('Unable to load TA dashboard data', error);
         this.apiError = 'Unable to load live talent analytics. Please verify the backend connection.';
+      } finally {
+        this.isRefreshing = false;
       }
     },
-    _resizeHandler: null,
+    async reloadDashboard() {
+      // Re-run the full data fetch and chart rebuild so newly created jobs appear.
+      await this.loadDashboard();
+    },
+    handleLogout() {
+      localStorage.removeItem('authToken');
+      localStorage.removeItem('userName');
+      localStorage.removeItem('userRole');
+      this.$router.push('/');
+    }
   },
   created() {
     this.loadDashboard();

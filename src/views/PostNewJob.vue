@@ -110,7 +110,8 @@
 
       <!-- Buttons -->
       <div class="d-flex justify-content-end">
-        <router-link to="/ta_dashboard" class="btn btn-light me-2">Cancel</router-link>
+        <!-- Use a full href so we explicitly navigate back to the TA dashboard host/port. -->
+        <a href="http://localhost:8080/ta_dashboard" class="btn btn-light me-2">Cancel</a>
         <button type="submit" class="btn btn-dark">Save Job</button>
       </div>
     </form>
@@ -155,7 +156,8 @@ export default {
 
         await createJob(payload)
         alert("Job saved successfully!")
-        this.$router.push("/")
+        // Send the user straight back to the TA dashboard and force a full reload so the new job shows immediately.
+        window.location.href = "http://localhost:8080/ta_dashboard"
       } catch (error) {
         console.error('Job creation failed', error)
         alert(`❌ Unable to save job. ${error.message}`)

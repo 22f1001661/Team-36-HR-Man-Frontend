@@ -59,8 +59,8 @@
                 <li>Provide hiring recommendations</li>
                 <li>Track submitted evaluations</li>
               </ul>
-              <router-link to="/interview_feedback" class="btn btn-dark w-100">
-                Submit Interview Feedback
+              <router-link to="/interviewer_dashboard" class="btn btn-dark w-100">
+                View My Interview Schedule
               </router-link>
             </div>
           </div>

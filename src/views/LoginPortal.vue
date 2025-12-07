@@ -107,11 +107,12 @@ export default {
       roleRoutes: {
         candidate: '/dashboard',
         hr: '/admin_dashboard',
-        recruiter: '/ta_dashboard',
-        hiring_manager: '/ta_dashboard',
-        interviewer: '/interview_feedback',
+        // Use absolute route so we always navigate to the TA dashboard on the frontend server
+        recruiter: 'http://localhost:8080/ta_dashboard',
+        hiring_manager: 'http://localhost:8080/ta_dashboard',
+        interviewer: '/interviewer_dashboard',
         admin: '/admin_dashboard',
-        ta: '/ta_dashboard'
+        ta: 'http://localhost:8080/ta_dashboard'
       }
     }
   },
@@ -139,6 +140,9 @@ export default {
       this.loading = true
 
       try {
+        // Clear any existing token before login
+        localStorage.removeItem('authToken')
+        
         const tokenResponse = await obtainToken({
           username: this.email,
           password: this.password
@@ -159,8 +163,20 @@ export default {
 
         const nextRoute = this.roleRoutes[derivedRole] || '/dashboard'
         alert(`✅ Welcome back!${profileMessage}\nNavigating to the ${this.getRoleLabel(derivedRole)} experience based on your role.`)
-        this.$router.push(nextRoute)
+        // If the route is an absolute URL (e.g., http://localhost:8080/ta_dashboard), perform a full browser redirect
+        if (typeof nextRoute === 'string' && nextRoute.startsWith('http')) {
+          window.location.href = nextRoute
+        } else {
+          this.$router.push(nextRoute)
+        }
       } catch (error) {
+        // Log detailed error information for debugging
+        console.error('Login error details:', {
+          message: error.message,
+          status: error.status,
+          body: error.body,
+          fullError: error
+        })
         alert(`❌ Login failed. ${error.message}`)
       } finally {
         this.loading = false
@@ -203,6 +219,7 @@ export default {
       return labels[role] || 'Candidate'
     },
     getRoleFromProfile(profile) {
+      // Profile API returns role directly as "INTERVIEWER", "RECRUITER", etc.
       const possibleRole = profile?.role
         || profile?.user?.role
         || profile?.user_type
@@ -228,10 +245,12 @@ export default {
         }[normalizedRole] || normalizedRole
 
         if (this.roleRoutes[canonicalRole]) {
+          console.log(`User role: ${normalizedRole} → routing to ${canonicalRole}`)
           return canonicalRole
         }
       }
 
+      console.warn(`Could not determine role from profile:`, profile)
       // fall back to default candidate experience
       return 'candidate'
     }
